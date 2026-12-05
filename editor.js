@@ -69,47 +69,32 @@ $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);stat
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add at least one split part first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
 async function loadTranscriber(){
  if(transcriber)return transcriber;
- asrStatus("Loading Transformers.js runtime…");
+ asrStatus("Loading Moonshine runtime…");
  const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
  env.useBrowserCache=true;
- const model="onnx-community/whisper-tiny";
- const progress=p=>{
-  const name=p.file||"model";
-  if(p.status==="initiate")asrStatus("Starting download: "+name);
-  else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
-  else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
-  else asrStatus("Preparing Whisper · "+name);
- };
- if(navigator.gpu){
-  try{
-   asrStatus("Preparing Whisper for iPad GPU (WebGPU · q4f16)…");
-   transcriber=await pipeline("automatic-speech-recognition",model,{
-    device:"webgpu",
-    dtype:"q4f16",
-    progress_callback:progress
-   });
-   asrStatus("Whisper is ready on WebGPU. Model files are cached in this browser.");
-   return transcriber;
-  }catch(error){
-   transcriber=null;
-   console.warn("Whisper WebGPU failed; trying WASM q8:",error);
-   asrStatus("WebGPU unavailable. Trying WASM · q8…");
-  }
- }
+ const model="onnx-community/moonshine-tiny-ar-ONNX";
+ asrStatus("Preparing Moonshine Arabic (WASM · INT8)…");
  try{
   transcriber=await pipeline("automatic-speech-recognition",model,{
    device:"wasm",
    dtype:"q8",
-   progress_callback:progress
+   progress_callback:p=>{
+    const name=p.file||"model";
+    if(p.status==="initiate")asrStatus("Starting download: "+name);
+    else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
+    else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
+    else asrStatus("Preparing Moonshine · "+name);
+   }
   });
-  asrStatus("Whisper is ready on WASM. Model files are cached in this browser.");
+  asrStatus("Moonshine Arabic is ready. Model files are cached in this browser.");
   return transcriber;
  }catch(error){
   transcriber=null;
-  asrStatus("Whisper load failed: "+(error?.message||error));
+  asrStatus("Moonshine load failed: "+(error?.message||error));
   throw error;
  }
 }
+
 function audioForASR(start,end){
  const targetRate=16000,srcRate=audio.sampleRate,from=Math.floor(start*srcRate),count=Math.max(1,Math.floor((end-start)*targetRate)),channels=Array.from({length:audio.numberOfChannels},(_,c)=>audio.getChannelData(c)),out=new Float32Array(count);
  for(let i=0;i<count;i++){
