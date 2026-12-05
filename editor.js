@@ -180,6 +180,41 @@ async function fetchYoutubeCaptions(){
 }
 $("get-youtube-captions").addEventListener("click",fetchYoutubeCaptions);
 $("youtube-url").addEventListener("keydown",e=>{if(e.key==="Enter")fetchYoutubeCaptions()});
+function parseSrt(source){
+ const normalized=source.replace(/^\\uFEFF/,"").replace(/\\r/g,"").trim();
+ if(!normalized)throw Error("The SRT file is empty.");
+ const blocks=normalized.split(/\\n\\s*\\n/);
+ const entries=[];
+ for(const block of blocks){
+  const lines=block.split("\\n").map(x=>x.trim()).filter(Boolean);
+  const timeIndex=lines.findIndex(x=>/^(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}\\s+-->\\s+(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}/.test(x));
+  if(timeIndex<0)continue;
+  const match=lines[timeIndex].match(/^((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})\\s+-->\\s+((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})/);
+  if(!match)continue;
+  const toSeconds=(clock,ms)=>clock.split(":").reduce((n,v)=>n*60+Number(v),0)+Number(ms)/1000;
+  const start=toSeconds(match[1],match[2]);
+  const text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").replace(/\\{\\\\an\\d+\\}/g,"").trim();
+  if(text)entries.push({start,text});
+ }
+ if(!entries.length)throw Error("No valid SRT subtitle cues were found.");
+ return entries.sort((a,b)=>a.start-b.start).map(x=>"["+fmt(x.start)+"] "+x.text).join("\\n");
+}
+$("srt-file").addEventListener("change",async()=>{
+ const input=$("srt-file"),f=input.files?.[0];
+ if(!f)return;
+ try{
+  const text=await f.text();
+  youtubeTranscript=parseSrt(text);
+  $("youtube-transcript").textContent=youtubeTranscript;
+  $("youtube-caption-status").textContent="SRT loaded · "+youtubeTranscript.split(/\\s+/).filter(Boolean).length+" words · "+f.name;
+  $("srt-file-name").textContent=f.name;
+  $("export-transcripts").disabled=false;
+ }catch(e){
+  $("youtube-caption-status").textContent="Could not read SRT: "+(e.message||e);
+  $("youtube-transcript").textContent="No captions loaded.";
+  $("srt-file-name").textContent="Or load an existing .srt subtitle file";
+ }
+});
 function parseTime(value){const s=value.trim();if(!s)return NaN;if(/^\d+(?:\.\d+)?$/.test(s))return Number(s);const m=s.match(/^(?:(\d+):)?([0-5]?\d)(?:\.(\d+))?$/);if(!m)return NaN;return Number(m[1]||0)*60+Number(m[2])+Number("0."+(m[3]||"0"))}
 $("mute-manual").addEventListener("click",()=>{if(!audio)return;const start=parseTime($("mute-start").value),end=parseTime($("mute-end").value);if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>audio.duration||end<=start){status("Enter a valid mute range within the audio duration.");return}muted.push({start,end});muted.sort((a,b)=>a.start-b.start);$("mute-start").value="";$("mute-end").value="";drawRanges();drawWave();status("Muted "+fmt(start)+" to "+fmt(end)+".")});
 function wavBlob(start,end){const rate=audio.sampleRate,from=Math.max(0,Math.floor(start*rate)),to=Math.min(audio.length,Math.floor(end*rate)),length=to-from,ch=audio.numberOfChannels;if(length<=0)throw Error("Selected region is empty.");const bytes=new ArrayBuffer(44+length*ch*2),v=new DataView(bytes),write=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};write(0,"RIFF");v.setUint32(4,36+length*ch*2,true);write(8,"WAVE");write(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,rate,true);v.setUint32(28,rate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);write(36,"data");v.setUint32(40,length*ch*2,true);
