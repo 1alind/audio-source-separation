@@ -1,6 +1,6 @@
 # StemLab · Audio Source Separation
 
-A static, browser-only UVR-MDX-Net vocal and instrumental separator. It separates music into four WAV stems:
+A static, browser-only UVR-MDX-Net vocal and instrumental separator. It separates music into two WAV stems:
 
 - Drums
 - Bass
@@ -37,5 +37,6 @@ You can also deploy the repository as a static site on Vercel or another HTTPS s
 
 ## Credits
 
-- UVR-MDX-Net Voc FT / Demucs model family: Meta Research.
-- ONNX browser export and runtime integration: [StemSplit/demucs-onnx](https://github.com/StemSplit/demucs-onnx).
+- UVR-MDX-Net Voc FT model: Ultimate Vocal Remover (UVR); credit to developers Anjok07 and aufr33.
+- MDX-Net architecture: [KUIELab MDX-Net](https://github.com/kuielab/mdx-net).
+- FFT implementation: [fft.js](https://github.com/indutny/fft.js), MIT.
