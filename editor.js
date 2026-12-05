@@ -363,9 +363,9 @@ async function buildTtsDataset(){
  return {name:base+"_tts_dataset.zip",blob:new Blob([zipSync(entries,{level:6})],{type:"application/zip"})};
 }
 $("upload-github").addEventListener("click",async()=>{
- const btn=$("upload-github"),token=$("gh-token").value.trim(),repoName=$("gh-repo").value.trim(),path=$("gh-path").value.trim().replace(/^\\/+|\\/+$/g,"");
+ const btn=$("upload-github"),token=$("gh-token").value.trim(),repoName=$("gh-repo").value.trim(),path=$("gh-path").value.trim().split("/").filter(Boolean).join("/");
  if(!token||!repoName||!path){$("github-status").textContent="Enter a token, repository ID, and file path.";return}
- if(!/^[^/\\s]+\\/[^/\\s]+$/.test(repoName)){ $("github-status").textContent="Repository ID must look like username/repository-name.";return}
+ const repoParts=repoName.split("/");if(repoParts.length!==2||repoParts.some(x=>!x.trim())){ $("github-status").textContent="Repository ID must look like username/repository-name.";return}
  if(!matchedRanges?.length){$("github-status").textContent="Import SRT and split the audio first.";return}
  btn.disabled=true;$("github-status").textContent="Building the TTS dataset…";
  try{
