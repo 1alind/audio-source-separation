@@ -176,7 +176,13 @@ function drawRanges(){
   const box=$("part-list");box.replaceChildren();
   matchedRanges.forEach((r,i)=>{
    const row=document.createElement("div");row.className="range-item";
-   const label=document.createElement("span");label.textContent="Caption "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
+   const details=document.createElement("div");details.className="part-details";
+   const label=document.createElement("span");label.className="part-time";label.textContent="Part "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
+   details.append(label);
+   if(r.text){
+    const caption=document.createElement("p");caption.className="part-caption";caption.textContent=r.text;
+    details.append(caption);
+   }
    const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";
    listen.addEventListener("click",()=>playPart(r.start,r.end));
    const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove segment";
@@ -185,7 +191,7 @@ function drawRanges(){
     splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&t<audio.duration))].sort((x,y)=>x-y);
     drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;
    });
-   row.append(label,listen,del);box.append(row);
+   row.append(details,listen,del);box.append(row);
   });
  }else render("part-list",splitPoints,"cut");
 }
