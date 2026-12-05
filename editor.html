@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>Audio Editor · StemLab</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./editor.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><span class="brand-mark"><span></span><span></span><span></span><span></span></span><span>stem<span class="brand-light">lab</span></span></a>
+  <div class="editor-nav"><a href="./">Separator</a><a href="./diagnostics.html">Diagnostics</a></div>
+</header>
+<main class="editor-shell">
+  <div class="eyebrow"><span class="eyebrow-line"></span> AUDIO WORKSPACE</div>
+  <h1>Cut, mute,<br><span>shape your audio.</span></h1>
+  <p class="editor-intro">Select exact regions on the waveform, silence unwanted moments, split the track into your own parts, then export or send them to Hugging Face.</p>
+
+  <section class="editor-panel">
+    <div class="editor-upload" id="drop-zone">
+      <input id="audio-file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac">
+      <div><strong>Choose an audio file</strong><span>MP3 · WAV · FLAC · M4A · OGG · AAC</span></div>
+    </div>
+    <div class="file-summary hidden" id="file-summary"><strong id="file-name"></strong><span id="file-meta"></span><button id="clear-file" class="small-button" type="button">Remove</button></div>
+
+    <div class="wave-head"><div><span class="section-label">WAVEFORM</span><span class="hint">Drag across the waveform to select a region</span></div><span class="time-readout" id="selection-time">No selection</span></div>
+    <div class="wave-wrap"><canvas id="waveform" aria-label="Audio waveform. Drag to select a time range."></canvas></div>
+    <audio id="player" controls preload="metadata"></audio>
+    <div class="selection-actions">
+      <button id="mute-selection" class="action-button" type="button" disabled>Mute selection</button>
+      <button id="add-part" class="action-button secondary" type="button" disabled>Add as split part</button>
+      <button id="clear-selection" class="action-button subtle" type="button" disabled>Clear selection</button>
+    </div>
+    <div class="edit-columns">
+      <div class="edit-list">
+        <div class="list-heading"><div><span class="section-label">MUTED REGIONS</span><span class="hint">Silenced in every export</span></div><span class="count" id="mute-count">0</span></div>
+        <div id="mute-list" class="range-list"><p class="empty-state">No muted regions yet.</p></div>
+      </div>
+      <div class="edit-list">
+        <div class="list-heading"><div><span class="section-label">SPLIT PARTS</span><span class="hint">Each selection becomes a separate file</span></div><span class="count" id="part-count">0</span></div>
+        <div id="part-list" class="range-list"><p class="empty-state">Select a region and add it here.</p></div>
+      </div>
+    </div>
+    <div class="export-row">
+      <button id="export-edited" class="primary-button" type="button" disabled>Export edited full audio</button>
+      <button id="export-parts" class="action-button secondary" type="button" disabled>Export split parts</button>
+    </div>
+    <p id="editor-status" class="status-line">Choose an audio file to begin.</p>
+  </section>
+
+  <section class="editor-panel hf-panel">
+    <div class="section-label">HUGGING FACE UPLOAD</div>
+    <h2>Send your exports to the Hub.</h2>
+    <p class="hint hf-description">Upload the edited full track, split parts, or both to a repository you control.</p>
+    <div class="hf-grid">
+      <label>Access token<input id="hf-token" type="password" autocomplete="off" placeholder="hf_••••••••••••••••" spellcheck="false"></label>
+      <label>Repository ID<input id="hf-repo" type="text" placeholder="username/dataset-name" spellcheck="false"></label>
+      <label>Repository type<select id="hf-type"><option value="dataset">Dataset</option><option value="model">Model</option><option value="space">Space</option></select></label>
+      <label>Folder path<input id="hf-folder" type="text" value="audio-edits" placeholder="audio-edits"></label>
+    </div>
+    <div class="hf-options">
+      <label><input id="upload-full" type="checkbox" checked> Edited full audio</label>
+      <label><input id="upload-parts" type="checkbox" checked> Split parts</label>
+    </div>
+    <button id="upload-hf" class="primary-button" type="button" disabled>Upload selected exports to Hugging Face</button>
+    <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
+    <p class="security-note">🔒 The token is used only in this browser tab. It is never saved to storage or sent anywhere except Hugging Face. Use a fine-grained token with write access only to the target repository. Clearing or closing this page removes it from memory.</p>
+  </section>
+</main>
+<footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
+<script type="module" src="./editor.js?v=1"></script>
+</body>
+</html>
