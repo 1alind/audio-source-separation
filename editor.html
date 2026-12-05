@@ -55,11 +55,13 @@
       <p class="hint">Whisper runs inside your browser. The model downloads once and is cached by the browser. Audio is not uploaded.</p>
       <div class="transcribe-actions">
         <button id="load-asr" class="action-button secondary" type="button">Download / load Whisper model</button>
-        <button id="transcribe-all" class="primary-button" type="button" disabled>Transcribe all split parts</button>
+        <button id="transcribe-full" class="primary-button" type="button" disabled>Transcribe full audio</button>
+        <button id="transcribe-all" class="action-button secondary" type="button" disabled>Transcribe split parts</button>
         <button id="export-transcripts" class="action-button subtle" type="button" disabled>Export transcripts (.txt)</button>
       </div>
       <p id="asr-status" class="status-line">Model not loaded.</p>
-      <div id="transcript-list" class="transcript-list"><p class="empty-state">Transcripts will appear here, one per split part.</p></div>
+      <div class="transcript-item full-transcript"><strong>FULL AUDIO TRANSCRIPT</strong><p id="full-transcript">Not transcribed yet.</p></div>
+      <div id="transcript-list" class="transcript-list"><p class="empty-state">Split-part transcripts appear here when requested.</p></div>
     </div>
   </section>
 
@@ -83,6 +85,6 @@
   </section>
 </main>
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=4"></script>
+<script type="module" src="./editor.js?v=5"></script>
 </body>
 </html>
