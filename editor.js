@@ -60,7 +60,7 @@ async function saveLibrarySrt(f,audioName=null){
 async function restorePairedSrt(audioName){
  const stem=fileStem(audioName);activeAudioStem=stem;
  let saved=await readRecord("library","srt:"+stem);
- if(!saved?.blob){const legacy=await getLastSrt();if(legacy?.blob instanceof Blob){saved={kind:"srt",stem,name:legacy.name||"captions.srt",blob:legacy.blob};await saveLibrarySrt(legacy.blob,audioName)}}
+ if(!saved?.blob){const legacy=await getLastSrt();if(legacy?.blob instanceof Blob){saved={kind:"srt",stem,name:legacy.name||"captions.srt",blob:legacy.blob};await saveLibrarySrt(legacy.blob,audioName);await forgetLastSrt()}}
  if(!saved?.blob){importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();$("srt-file-name").textContent="No matching SRT saved";$("imported-caption-status").textContent="No SRT matched this audio filename."; $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();return}
  importedCueRanges=parseSrt(await saved.blob.text());matchedRanges=null;splitPoints=[];syncCaptionText();
  $("srt-file-name").textContent=saved.name;$("imported-caption-status").textContent="Restored paired SRT · "+importedCueRanges.length+" cues";
