@@ -2,7 +2,7 @@ import { uploadFilesWithProgress } from "https://esm.sh/@huggingface/hub";
 "use strict";
 const $=id=>document.getElementById(id);
 const fileInput=$("audio-file"),canvas=$("waveform"),ctx=canvas.getContext("2d"),player=$("player");
-let file=null,audio=null,objectUrl=null,previewUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false,transcriber=null,asrBusy=false,transcripts=new Map();
+let file=null,audio=null,objectUrl=null,previewUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false,transcriber=null,asrBusy=false,transcripts=new Map(),wholeTranscript="";
 const fmt=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,"0");return m+":"+s};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function status(t){$("editor-status").textContent=t}
@@ -17,7 +17,7 @@ function playPart(start,end){
 }
 function renderTranscripts(){
  const box=$("transcript-list");box.replaceChildren();
- const ranges=audio?partRanges():[];
+ const ranges=audio?partRanges():[];\n $("full-transcript").textContent=wholeTranscript||"Not transcribed yet.";\n $("transcribe-full").disabled=!audio||asrBusy;
  if(!ranges.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Add cut points to create parts for transcription.";box.append(p)}
  for(const r of ranges){const item=document.createElement("div");item.className="transcript-item";const head=document.createElement("strong");head.textContent=fmt(r.start)+" – "+fmt(r.end);const body=document.createElement("p");body.textContent=transcripts.get(r.key)||"Not transcribed yet.";item.append(head,body);box.append(item)}
  $("export-transcripts").disabled=!transcripts.size;
@@ -43,7 +43,7 @@ function drawRanges(){
  arr.forEach((r,i)=>{const row=document.createElement("div");row.className="range-item";const label=document.createElement("span");label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);if(kind==="cut"){const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.title="Listen to this split part";listen.addEventListener("click",()=>{const ranges=partRanges();const part=ranges[i];if(part)playPart(part.start,part.end)});row.append(label,listen)}else row.append(label);const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";del.addEventListener("click",()=>{arr.splice(i,1);drawRanges();drawWave();if(kind==="cut")$("export-parts").disabled=!splitPoints.length});row.append(del);box.append(row)})};
  render("mute-list",muted,"mute");render("part-list",splitPoints,"cut");renderTranscripts()
 }
-function reset(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;transcripts.clear();file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+function reset(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;transcripts.clear();wholeTranscript="";file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
 async function load(f){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];selection=null;transcripts.clear();$("export-parts").disabled=true;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
@@ -90,6 +90,23 @@ function audioForASR(start,end){
  }
  return out;
 }
+async function transcribeWholeFile(){
+ const pipe=await loadTranscriber();
+ const chunkSeconds=25,total=Math.ceil(audio.duration/chunkSeconds),parts=[];
+ for(let i=0;i<total;i++){
+  const start=i*chunkSeconds,end=Math.min(audio.duration,start+chunkSeconds);
+  asrStatus("Transcribing full audio · chunk "+(i+1)+" of "+total+" · "+fmt(start)+" – "+fmt(end));
+  const samples=audioForASR(start,end);
+  const result=await pipe(samples,{sampling_rate:16000});
+  const text=(result.text||"").trim();
+  if(text)parts.push(text);
+  wholeTranscript=parts.join(" ").trim();
+  $("full-transcript").textContent=wholeTranscript||"Transcribing…";
+  samples.fill(0);
+ }
+ asrStatus("Full-file transcription complete · "+total+" chunks.");
+ renderTranscripts();
+}
 async function transcribeRange(r){
  const pipe=await loadTranscriber();asrStatus("Transcribing "+fmt(r.start)+" – "+fmt(r.end)+"…");
  const samples=audioForASR(r.start,r.end);
@@ -98,8 +115,9 @@ async function transcribeRange(r){
  renderTranscripts();
 }
 $("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{await loadTranscriber()}catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
+$("transcribe-full").addEventListener("click",async()=>{if(asrBusy||!audio)return;asrBusy=true;renderTranscripts();try{await transcribeWholeFile()}catch(e){asrStatus("Full-file transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
 $("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
-$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
+$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
