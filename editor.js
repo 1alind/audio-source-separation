@@ -149,7 +149,7 @@ async function fetchYoutubeCaptions(){
   if(data.status==="complete"){
    status.textContent="Transcript found. Loading caption text…";
   }else if(data.job){
-   status.textContent="No saved transcript yet. A public worker may process the request; waiting for its result…";
+   status.textContent="No saved transcript yet. The registry worker may retrieve captions first, or use its own transcription fallback. Waiting for its result…";
    const deadline=Date.now()+180000;
    while(Date.now()<deadline){
     await new Promise(resolve=>setTimeout(resolve,15000));
