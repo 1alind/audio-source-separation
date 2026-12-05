@@ -30,3 +30,7 @@
 .youtube-caption-controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
 .youtube-caption-controls input{flex:1;min-width:180px;height:40px;border:1px solid #303b49;border-radius:8px;background:#0a1119;color:#edf2f8;padding:0 10px;font-size:11px;outline:none}
 .youtube-caption-controls input:focus{border-color:var(--accent)}
+
+.srt-upload-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.srt-upload-controls input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.srt-upload-controls label{cursor:pointer}
