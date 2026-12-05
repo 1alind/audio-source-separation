@@ -21,7 +21,7 @@
     .bar{height:9px;background:#252d39;border-radius:20px;overflow:hidden}.bar-fill{height:100%;width:0;background:#b7f36b;border-radius:20px;transition:width .15s}
     .model-detail{color:#8993a4;font-size:11px;line-height:1.6;margin:10px 0 0;overflow-wrap:anywhere}
     .model-error{padding:13px;border:1px solid #713c42;background:#351d23;color:#ffc1c5;border-radius:9px;font-size:12px;line-height:1.6;margin-top:17px;overflow-wrap:anywhere}
-    .model-actions-bottom{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:20px}
+    .remove-model{width:100%;height:42px;margin-top:10px;border:1px solid #71434a;border-radius:9px;background:#24171c;color:#ffb6bd;font-size:12px;font-weight:700;cursor:pointer}.remove-model:disabled{opacity:.5;cursor:wait}\n    .model-actions-bottom{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:20px}
     .back-link{color:#b7f36b;text-decoration:none;font-size:12px}
     .small-note{font-size:10px;color:#778292;line-height:1.6;margin-top:20px}
     @media(max-width:600px){.model-page{padding:48px 14px}.model-panel{padding:17px}}
@@ -45,7 +45,7 @@
         <span class="state-dot" id="state-dot"></span>
         <div class="state-copy"><strong id="state-title">Checking browser storage…</strong><span id="state-subtitle">Looking for a previously saved model.</span></div>
       </div>
-      <button class="model-action" id="download-button" type="button" disabled>Checking storage…</button>
+      <button class="model-action" id="download-button" type="button" disabled>Checking storage…</button>\n      <button class="remove-model" id="remove-old-button" type="button">Remove old model files</button>
       <div class="model-progress">
         <div class="progress-meta"><span id="progress-title">Waiting</span><span id="progress-percent">0%</span></div>
         <div class="bar"><div class="bar-fill" id="progress-fill"></div></div>
@@ -56,6 +56,6 @@
       <p class="small-note">Keep this page open until saving finishes. Clearing this website's browser data may delete the saved model. Your audio files are not uploaded.</p>
     </section>
   </main>
-  <script src="./model.js?v=uvr-mdx-1" defer></script>
+  <script src="./model.js?v=uvr-mdx-2" defer></script>
 </body>
 </html>
