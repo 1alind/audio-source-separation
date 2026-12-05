@@ -241,7 +241,7 @@ function drawRanges(){
   });
  }else render("part-list",splitPoints,"cut");
 }
-function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-github").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
 async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;$("export-srt").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
@@ -304,7 +304,7 @@ $("split-to-captions").addEventListener("click",()=>{
  if(!valid.length){status("No subtitle timestamps fit within this audio file.");return}
  matchedRanges=valid;
  matchedRanges.forEach((r,i)=>{r.key="caption-"+(i+1)});
- $("export-tts-dataset").disabled=false;
+ $("export-tts-dataset").disabled=false;$("upload-github").disabled=false;
  splitPoints=[...new Set(matchedRanges.flatMap(r=>[r.start,r.end]).filter(t=>t>0&&t<audio.duration))].sort((a,b)=>a-b);
  selection=null;drawRanges();updateSelection();$("export-parts").disabled=false;
  status("Created "+matchedRanges.length+" audio parts using the SRT cue timestamps.");
@@ -362,6 +362,31 @@ async function buildTtsDataset(){
  entries["README.txt"]=strToU8("TTS speaker dataset\n\nAudio: 24 kHz, mono, PCM 16-bit WAV.\nmetadata.csv maps each recording to its exact transcript and timing.\nSpeaker ID: "+speaker+"\n\nReview every transcript against the recording before training. SRT timestamps are approximate segment boundaries, not word-level forced alignment.\nUse recordings only with the speaker's informed permission.\n");
  return {name:base+"_tts_dataset.zip",blob:new Blob([zipSync(entries,{level:6})],{type:"application/zip"})};
 }
+$("upload-github").addEventListener("click",async()=>{
+ const btn=$("upload-github"),token=$("gh-token").value.trim(),repoName=$("gh-repo").value.trim(),path=$("gh-path").value.trim().replace(/^\\/+|\\/+$/g,"");
+ if(!token||!repoName||!path){$("github-status").textContent="Enter a token, repository ID, and file path.";return}
+ if(!/^[^/\\s]+\\/[^/\\s]+$/.test(repoName)){ $("github-status").textContent="Repository ID must look like username/repository-name.";return}
+ if(!matchedRanges?.length){$("github-status").textContent="Import SRT and split the audio first.";return}
+ btn.disabled=true;$("github-status").textContent="Building the TTS dataset…";
+ try{
+  const pack=await buildTtsDataset();
+  if(pack.blob.size>45*1024*1024)throw Error("This ZIP is "+(pack.blob.size/1048576).toFixed(1)+" MiB. Direct GitHub upload is limited to 45 MiB here; use Git LFS or Hugging Face for this dataset.");
+  const bytes=new Uint8Array(await pack.blob.arrayBuffer());let binary="";
+  for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+32768,bytes.length)));
+  const content=btoa(binary),base="https://api.github.com/repos/"+repoName+"/contents/"+path.split("/").map(encodeURIComponent).join("/");
+  const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"};
+  const existing=await fetch(base,{headers});
+  let sha;
+  if(existing.ok){const data=await existing.json();sha=data.sha}
+  else if(existing.status!==404){const err=await existing.json().catch(()=>({}));throw Error(err.message||"Could not check the GitHub destination (HTTP "+existing.status+").")}
+  const response=await fetch(base,{method:"PUT",headers,body:JSON.stringify({message:"Add TTS speaker dataset",content,...(sha?{sha}:{})})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.message||"GitHub upload failed (HTTP "+response.status+").");
+  $("github-status").textContent="Saved "+pack.name+" to "+repoName+"/"+path+" · commit "+result.commit.sha.slice(0,7);
+  status("TTS dataset saved to GitHub.");
+ }catch(e){$("github-status").textContent="GitHub upload failed: "+(e.message||e)}
+ finally{btn.disabled=!matchedRanges?.length}
+});
 $("export-tts-dataset").addEventListener("click",async()=>{
  const btn=$("export-tts-dataset");if(btn.disabled)return;btn.disabled=true;
  try{const pack=await buildTtsDataset();download(pack);status("TTS dataset ZIP exported with "+matchedRanges.length+" audio/text pairs.");}
