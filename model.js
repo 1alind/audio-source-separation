@@ -6,6 +6,7 @@
   const MODEL_KEY = "uvr-mdx-vocft-v1";
   const $ = (id) => document.getElementById(id);
   const button = $("download-button");
+  const removeButton = $("remove-old-button");
   let downloading = false;
 
   function openDB() {
@@ -105,7 +106,52 @@
       downloading = false;
     }
   }
+  async function removeOldModels() {
+    if (downloading) return;
+    if (!window.confirm("Remove old model files from this browser? The current UVR-MDX-Net model will be kept.")) return;
+    downloading = true;
+    removeButton.disabled = true;
+    button.disabled = true;
+    $("error-box").hidden = true;
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          if (cursor.key !== MODEL_KEY) cursor.delete();
+          cursor.continue();
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Could not remove old models."));
+        tx.onabort = () => reject(tx.error || new Error("Removing old models was interrupted."));
+      });
+      db.close();
+      $("state-dot").classList.add("good");
+      $("state-title").textContent = "Old model files removed";
+      $("state-subtitle").textContent = "The current UVR-MDX-Net model, if saved, was kept.";
+      progress("Storage cleaned", "Removed every saved model except the current UVR-MDX-Net model.", 100);
+      const current = await getSaved();
+      if (current) setSaved();
+      else {
+        $("state-dot").classList.remove("good");
+        $("state-title").textContent = "UVR model not saved yet";
+        $("state-subtitle").textContent = "Old model files are gone. Download UVR-MDX-Net when ready.";
+        button.textContent = "↓ Download and save model";
+      }
+    } catch (err) {
+      showError(err);
+    } finally {
+      downloading = false;
+      removeButton.disabled = false;
+      button.disabled = false;
+    }
+  }
   button.addEventListener("click", download);
+  removeButton.addEventListener("click", removeOldModels);
   getSaved().then((saved) => {
     if (saved) {
       setSaved();
