@@ -386,7 +386,7 @@ $("upload-complete-tts-hf").addEventListener("click",async()=>{
  try{
   $("upload-detail").textContent="Building the TTS training package…";
   const pack=await buildTtsDataset(),all=outputs(),prefix=folder?folder+"/":"";
-  const safeName=name=>name.split(/[\\/]/).pop().replace(/[^\\w.-]+/g,"_");
+  const safeName=name=>name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9_.-]+/g,"_")
   const files=[
    {path:prefix+"source/"+safeName(file.name),content:file},
    {path:prefix+"edited/"+all[0].name,content:all[0].blob},
