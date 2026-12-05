@@ -241,7 +241,7 @@ function drawRanges(){
   });
  }else render("part-list",splitPoints,"cut");
 }
-function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
 async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;$("export-srt").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
@@ -287,7 +287,7 @@ $("srt-file").addEventListener("change",async()=>{
   $("imported-caption-status").textContent="SRT loaded · "+importedCueRanges.length+" cues · "+f.name;
   $("srt-file-name").textContent=f.name;
   $("split-to-captions").disabled=!audio;
-  $("export-captions").disabled=false;$("export-srt").disabled=false;$("export-srt").disabled=false;
+  $("export-captions").disabled=false;$("export-srt").disabled=false;$("export-tts-dataset").disabled=true;$("export-srt").disabled=false;
   $("export-parts").disabled=true;
   drawRanges();drawWave();
  }catch(e){
@@ -304,6 +304,7 @@ $("split-to-captions").addEventListener("click",()=>{
  if(!valid.length){status("No subtitle timestamps fit within this audio file.");return}
  matchedRanges=valid;
  matchedRanges.forEach((r,i)=>{r.key="caption-"+(i+1)});
+ $("export-tts-dataset").disabled=false;
  splitPoints=[...new Set(matchedRanges.flatMap(r=>[r.start,r.end]).filter(t=>t>0&&t<audio.duration))].sort((a,b)=>a-b);
  selection=null;drawRanges();updateSelection();$("export-parts").disabled=false;
  status("Created "+matchedRanges.length+" audio parts using the SRT cue timestamps.");
@@ -325,6 +326,48 @@ function wavBlob(start,end){const rate=audio.sampleRate,from=Math.max(0,Math.flo
  const sources=Array.from({length:ch},(_,c)=>audio.getChannelData(c));let o=44;for(let i=0;i<length;i++){const t=(from+i)/rate;let silence=false;for(const m of muted){if(t>=m.start&&t<m.end){silence=true;break}}for(let c=0;c<ch;c++){let s=silence?0:sources[c][from+i];s=clamp(s,-1,1);v.setInt16(o,s<0?s*32768:s*32767,true);o+=2}}
  return new Blob([bytes],{type:"audio/wav"})}
 function outputs(){if(!audio||!file)throw Error("Load an audio file first.");const base=(file.name.replace(/\.[^.]+$/,"")||"audio").replace(/[^\w.-]+/g,"_"),list=[{name:base+"_edited.wav",blob:wavBlob(0,audio.duration)}];const ranges=partRanges();for(let i=0;i<ranges.length;i++)list.push({name:base+"_part_"+String(i+1).padStart(2,"0")+".wav",blob:wavBlob(ranges[i].start,ranges[i].end)});return list}
+function ttsWavBlob(start,end,targetRate=24000){
+ const sourceRate=audio.sampleRate,from=Math.max(0,Math.floor(start*sourceRate)),to=Math.min(audio.length,Math.ceil(end*sourceRate));
+ const length=Math.max(0,Math.ceil((end-start)*targetRate));if(!length)throw Error("Empty TTS segment.");
+ const bytes=new ArrayBuffer(44+length*2),v=new DataView(bytes),write=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ write(0,"RIFF");v.setUint32(4,36+length*2,true);write(8,"WAVE");write(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,targetRate,true);v.setUint32(28,targetRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,"data");v.setUint32(40,length*2,true);
+ const channels=Array.from({length:audio.numberOfChannels},(_,c)=>audio.getChannelData(c));let offset=44;
+ for(let i=0;i<length;i++){
+  const absoluteTime=start+i/targetRate,sourcePos=absoluteTime*sourceRate,index=Math.floor(sourcePos),fraction=sourcePos-index;
+  let sample=0;
+  for(const channel of channels){
+   const a=channel[Math.min(channel.length-1,Math.max(0,index))]||0,b=channel[Math.min(channel.length-1,Math.max(0,index+1))]||0;
+   sample+=(a+(b-a)*fraction)/channels.length;
+  }
+  if(muted.some(m=>absoluteTime>=m.start&&absoluteTime<m.end))sample=0;
+  sample=clamp(sample,-1,1);v.setInt16(offset,sample<0?sample*32768:sample*32767,true);offset+=2;
+ }
+ return new Blob([bytes],{type:"audio/wav"});
+}
+function csvCell(value){const s=String(value??"");return '"'+s.replace(/"/g,'""')+'"'}
+async function buildTtsDataset(){
+ if(!audio||!matchedRanges?.length)throw Error("Import an SRT file and click Split audio to match subtitles first.");
+ const cues=matchedRanges;
+ if(cues.some(x=>!String(x.text||"").trim()))throw Error("Every audio part needs its exact spoken text before exporting the TTS dataset.");
+ const {zipSync,strToU8}=await import("https://esm.sh/fflate");
+ const base=(file?.name.replace(/\.[^.]+$/,"")||"haitham").replace(/[^\w.-]+/g,"_");
+ const speaker=($("speaker-id")?.value||"speaker_01").trim()||"speaker_01";
+ const entries={},rows=[["file_name","text","speaker_id","start","end","duration","sample_rate","channels"]];
+ for(let i=0;i<cues.length;i++){
+  const cue=cues[i],name="audio/"+String(i+1).padStart(5,"0")+".wav";
+  entries[name]=new Uint8Array(await ttsWavBlob(cue.start,cue.end,24000).arrayBuffer());
+  rows.push([name,cue.text,speaker,cue.start.toFixed(3),cue.end.toFixed(3),(cue.end-cue.start).toFixed(3),24000,1]);
+ }
+ entries["metadata.csv"]=strToU8(rows.map(row=>row.map(csvCell).join(",")).join("\n")+"\n");
+ entries["README.txt"]=strToU8("TTS speaker dataset\n\nAudio: 24 kHz, mono, PCM 16-bit WAV.\nmetadata.csv maps each recording to its exact transcript and timing.\nSpeaker ID: "+speaker+"\n\nReview every transcript against the recording before training. SRT timestamps are approximate segment boundaries, not word-level forced alignment.\nUse recordings only with the speaker's informed permission.\n");
+ return {name:base+"_tts_dataset.zip",blob:new Blob([zipSync(entries,{level:6})],{type:"application/zip"})};
+}
+$("export-tts-dataset").addEventListener("click",async()=>{
+ const btn=$("export-tts-dataset");if(btn.disabled)return;btn.disabled=true;
+ try{const pack=await buildTtsDataset();download(pack);status("TTS dataset ZIP exported with "+matchedRanges.length+" audio/text pairs.");}
+ catch(e){status("Could not export TTS dataset: "+(e.message||e));}
+ finally{btn.disabled=!matchedRanges?.length;}
+});
 function download(item){const u=URL.createObjectURL(item.blob),a=document.createElement("a");a.href=u;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);status("Edited WAV exported.")}catch(e){status(e.message)}});
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add split points or load an SRT file first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
