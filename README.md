@@ -25,11 +25,11 @@ You can also deploy the repository as a static site on Vercel or another HTTPS s
 - Runtime: ONNX Runtime Web (WASM).
 - Inference: entirely in the browser. The audio file is never uploaded.
 - The ONNX model is downloaded from Hugging Face on first use (about 66.8 MB) and can then be cached by the browser.
-- Audio is decoded/resampled by the browser AudioContext to 44.1 kHz, then processed in overlapping 5.93-second chunks.
+- Audio is decoded/resampled by the browser AudioContext to 44.1 kHz, then processed in 5.93-second chunks with overlap-safe padding.
 
 ## Notes
 
-- The browser needs enough memory for the model, decoded audio, and four output tracks. Shorter tracks are easier on phones.
+- The browser needs enough memory for the model, decoded audio, and two output tracks. Shorter tracks are easier on phones.
 - Audio format support depends on the browser's built-in decoder. WAV and MP3 are the safest choices.
 - Output tracks are 16-bit stereo WAV.
 - The first model download requires an internet connection. After that, the browser may reuse its cached copy.
