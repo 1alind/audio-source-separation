@@ -73,20 +73,42 @@ async function loadTranscriber(){
  const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
  env.useBrowserCache=true;
  const model="onnx-community/whisper-tiny";
- asrStatus("Preparing Whisper for Safari (WASM · q8)…");
- transcriber=await pipeline("automatic-speech-recognition",model,{
-  device:"wasm",
-  dtype:"q8",
-  progress_callback:p=>{
-   const name=p.file||"model";
-   if(p.status==="initiate")asrStatus("Starting download: "+name);
-   else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
-   else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
-   else asrStatus("Preparing Whisper · "+name);
+ const progress=p=>{
+  const name=p.file||"model";
+  if(p.status==="initiate")asrStatus("Starting download: "+name);
+  else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
+  else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
+  else asrStatus("Preparing Whisper · "+name);
+ };
+ if(navigator.gpu){
+  try{
+   asrStatus("Preparing Whisper for iPad GPU (WebGPU · q4f16)…");
+   transcriber=await pipeline("automatic-speech-recognition",model,{
+    device:"webgpu",
+    dtype:"q4f16",
+    progress_callback:progress
+   });
+   asrStatus("Whisper is ready on WebGPU. Model files are cached in this browser.");
+   return transcriber;
+  }catch(error){
+   transcriber=null;
+   console.warn("Whisper WebGPU failed; trying WASM q8:",error);
+   asrStatus("WebGPU unavailable. Trying WASM · q8…");
   }
- });
- asrStatus("Whisper is ready. Model files are cached in this browser.");
- return transcriber;
+ }
+ try{
+  transcriber=await pipeline("automatic-speech-recognition",model,{
+   device:"wasm",
+   dtype:"q8",
+   progress_callback:progress
+  });
+  asrStatus("Whisper is ready on WASM. Model files are cached in this browser.");
+  return transcriber;
+ }catch(error){
+  transcriber=null;
+  asrStatus("Whisper load failed: "+(error?.message||error));
+  throw error;
+ }
 }
 function audioForASR(start,end){
  const targetRate=16000,srcRate=audio.sampleRate,from=Math.floor(start*srcRate),count=Math.max(1,Math.floor((end-start)*targetRate)),channels=Array.from({length:audio.numberOfChannels},(_,c)=>audio.getChannelData(c)),out=new Float32Array(count);
