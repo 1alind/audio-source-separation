@@ -380,7 +380,7 @@ async function separate() {
     if (!session) {
       setStatus("Loading HTDemucs AI model", "Checking browser storage for the saved model…", 3);
       const modelBytes = await getModelBytes();
-      ortRuntime.env.wasm.numThreads = Math.max(1, Math.min(navigator.hardwareConcurrency || 2, 4));
+      ortRuntime.env.wasm.numThreads = 1;
       session = await ortRuntime.InferenceSession.create(modelBytes, {
         executionProviders: ["wasm"],
         graphOptimizationLevel: "all"
