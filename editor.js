@@ -75,7 +75,7 @@ async function restoreLastSrt(){
    $("imported-caption-status").textContent="Restored saved SRT · "+importedCueRanges.length+" cues";
    $("srt-file-name").textContent=saved.name||"Saved subtitle file";
    $("split-to-captions").disabled=!audio;
-   $("export-captions").disabled=false;$("export-srt").disabled=false;$("export-srt").disabled=false;
+   $("export-captions").disabled=false;$("export-srt").disabled=false;
    drawRanges();drawWave();
    status("Restored your SRT subtitles from this browser.");
   }
@@ -230,7 +230,9 @@ function drawRanges(){
    const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove segment";
    del.addEventListener("click",()=>{
     matchedRanges.splice(i,1);
-    splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&t<audio.duration))].sort((x,y)=>x-y);
+    importedCueRanges=importedCueRanges.filter(x=>x!==r);
+    syncCaptionText();queueSrtSave();
+    splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&audio&&t<audio.duration))].sort((x,y)=>x-y);
     drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;
    });
    row.append(details,listen,del);box.append(row);
