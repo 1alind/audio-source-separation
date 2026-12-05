@@ -235,7 +235,7 @@ function drawRanges(){
     importedCueRanges=importedCueRanges.filter(x=>x!==r);
     syncCaptionText();queueSrtSave();
     splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&audio&&t<audio.duration))].sort((x,y)=>x-y);
-    drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;
+    drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;$("export-tts-dataset").disabled=!matchedRanges.length;$("upload-github").disabled=!matchedRanges.length;
    });
    row.append(details,listen,del);box.append(row);
   });
