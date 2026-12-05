@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const fileInput=$("audio-file"),canvas=$("waveform"),ctx=canvas.getContext("2d"),player=$("player");
-let file=null,audio=null,objectUrl=null,previewUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false,transcriber=null,asrBusy=false,transcripts=new Map(),wholeTranscript="",youtubeTranscript="";
+let file=null,audio=null,objectUrl=null,previewUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false,transcriber=null,asrBusy=false,transcripts=new Map(),wholeTranscript="",importedCaptions="";
 const SAVED_AUDIO_DB="stemlab-editor-files",SAVED_AUDIO_KEY="last-audio";
 function audioDb(){
  return new Promise((resolve,reject)=>{
@@ -70,7 +70,7 @@ function renderTranscripts(){
  $("transcribe-full").disabled=!audio||asrBusy;
  if(!ranges.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Add cut points to create parts for transcription.";box.append(p)}
  for(const r of ranges){const item=document.createElement("div");item.className="transcript-item";const head=document.createElement("strong");head.textContent=fmt(r.start)+" – "+fmt(r.end);const body=document.createElement("p");body.textContent=transcripts.get(r.key)||"Not transcribed yet.";item.append(head,body);box.append(item)}
- $("export-transcripts").disabled=!transcripts.size&&!wholeTranscript&&!youtubeTranscript;
+ $("export-transcripts").disabled=!transcripts.size&&!wholeTranscript&&!importedCaptions;
  $("transcribe-all").disabled=!audio||!splitPoints.length||asrBusy;
 }
 function resizeCanvas(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(r.width*d));canvas.height=Math.max(1,Math.floor(r.height*d));drawWave()}
@@ -93,8 +93,8 @@ function drawRanges(){
  arr.forEach((r,i)=>{const row=document.createElement("div");row.className="range-item";const label=document.createElement("span");label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);if(kind==="cut"){const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.title="Listen to this split part";listen.addEventListener("click",()=>{const ranges=partRanges();const part=ranges[i];if(part)playPart(part.start,part.end)});row.append(label,listen)}else row.append(label);const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";del.addEventListener("click",()=>{arr.splice(i,1);drawRanges();drawWave();if(kind==="cut")$("export-parts").disabled=!splitPoints.length});row.append(del);box.append(row)})};
  render("mute-list",muted,"mute");render("part-list",splitPoints,"cut");renderTranscripts()
 }
-function reset(){forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;transcripts.clear();wholeTranscript="";youtubeTranscript="";$("youtube-transcript").textContent="No captions loaded yet.";$("youtube-caption-status").textContent="No YouTube video checked yet.";file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
-async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];selection=null;transcripts.clear();wholeTranscript="";youtubeTranscript="";$("youtube-transcript").textContent="No captions loaded yet.";$("youtube-caption-status").textContent="No YouTube video checked yet.";$("export-parts").disabled=true;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
+function reset(){forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;transcripts.clear();wholeTranscript="";importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];selection=null;transcripts.clear();wholeTranscript="";importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";$("export-parts").disabled=true;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
 function finishDrag(e){if(dragStart===null)return;const wasClick=Math.abs((e?.clientX??dragX)-dragX)<6,point=dragStart;dragStart=null;dragX=null;if(wasClick&&audio){selection=null;const minGap=.05;if(point>minGap&&point<audio.duration-minGap&&!splitPoints.some(t=>Math.abs(t-point)<minGap)){splitPoints.push(point);splitPoints.sort((a,b)=>a-b);$("export-parts").disabled=false;status("Cut point added at "+fmt(point)+". Click again to add more.")}else status("A cut point already exists there or the point is too close to an edge.");drawRanges()}else if(selection&&selection.end-selection.start<.04){selection=null}updateSelection()}
@@ -108,78 +108,6 @@ const drop=$("drop-zone");drop.addEventListener("click",e=>{if(e.target!==fileIn
 window.addEventListener("resize",resizeCanvas);
 restoreLastAudio();
 
-function youtubeVideoId(value){
- try{
-  const u=new URL(value.trim());
-  if(u.hostname==="youtu.be")return u.pathname.split("/").filter(Boolean)[0]||"";
-  if(!/(^|\.)youtube\.com$/.test(u.hostname))return "";
-  if(u.pathname==="/watch")return u.searchParams.get("v")||"";
-  const m=u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/);
-  return m?.[1]||"";
- }catch{return /^[\w-]{11}$/.test(value.trim())?value.trim():""}
-}
-function captionText(data){
- const root=data?.transcript||data?.data||data;
- const segments=root?.segments||root?.transcript?.segments||data?.segments||[];
- if(Array.isArray(segments)&&segments.length){
-  return segments.map(s=>{
-   const sec=Number(s.start??s.startTime??0);
-   const stamp=Number.isFinite(sec)?"["+fmt(sec)+"] ":"";
-   return stamp+String(s.text??s.content??"").trim();
-  }).filter(x=>x.trim()).join("\n");
- }
- if(typeof root?.text==="string")return root.text;
- if(typeof root?.transcript==="string")return root.transcript;
- if(typeof data?.text==="string")return data.text;
- return "";
-}
-async function fetchYoutubeCaptions(){
- const button=$("get-youtube-captions");
- if(button.disabled)return;
- const id=youtubeVideoId($("youtube-url").value);
- if(!id){$("youtube-caption-status").textContent="Enter a valid YouTube video URL or 11-character video ID.";return}
- button.disabled=true;youtubeTranscript="";$("youtube-transcript").textContent="Checking captions…";
- const status=$("youtube-caption-status");
- try{
-  const base="https://transcript-registry.vercel.app";
-  status.textContent="Checking the public transcript library…";
-  let response=await fetch(base+"/on-demand.json?url="+encodeURIComponent("https://www.youtube.com/watch?v="+id),{cache:"no-store"});
-  let data=await response.json();
-  if(!response.ok)throw Error(data.error||"Transcript request failed (HTTP "+response.status+").");
-  if(data.status==="complete"){
-   status.textContent="Transcript found. Loading caption text…";
-  }else if(data.job){
-   status.textContent="No saved transcript yet. The registry worker may retrieve captions first, or use its own transcription fallback. Waiting for its result…";
-   const deadline=Date.now()+180000;
-   while(Date.now()<deadline){
-    await new Promise(resolve=>setTimeout(resolve,15000));
-    response=await fetch(data.job,{cache:"no-store"});
-    if(!response.ok)throw Error("Could not check transcript job (HTTP "+response.status+").");
-    const job=await response.json();
-    status.textContent="Transcript job: "+(job.status||"waiting")+". Checking again…";
-    if(job.status==="complete"){data={status:"complete",videoId:id};break}
-    if(job.status==="failed"){throw Error(job.error||"The transcript job failed.")}
-   }
-   if(data.status!=="complete"){status.textContent="Still waiting. You can try again later.";return}
-  }else if(data.status==="failed"){throw Error(data.error||"Transcript request failed.")}
-  else if(data.status==="rate-limited"){throw Error(data.error||"Registry rate limit reached.")}
-  else{throw Error(data.error||"No transcript is available yet.")}
-  const jsonUrl=data.json||base+"/youtube/"+id+".json";
-  response=await fetch(jsonUrl,{cache:"no-store"});
-  if(!response.ok)throw Error("Transcript is not available yet (HTTP "+response.status+").");
-  const transcriptData=await response.json();
-  youtubeTranscript=captionText(transcriptData);
-  if(!youtubeTranscript)throw Error("The registry returned no readable caption segments.");
-  $("youtube-transcript").textContent=youtubeTranscript;
-  status.textContent="Captions loaded · "+youtubeTranscript.split(/\s+/).filter(Boolean).length+" words · "+(transcriptData.language||transcriptData.transcript?.language||"language not specified")+".";
-  $("export-transcripts").disabled=false;
- }catch(e){
-  status.textContent="Could not get captions: "+(e?.message||e);
-  $("youtube-transcript").textContent="No captions loaded.";
- }finally{button.disabled=false}
-}
-$("get-youtube-captions").addEventListener("click",fetchYoutubeCaptions);
-$("youtube-url").addEventListener("keydown",e=>{if(e.key==="Enter")fetchYoutubeCaptions()});
 function parseSrt(source){
  const normalized=source.replace(/^\uFEFF/,"").replace(/\r/g,"").trim();
  if(!normalized)throw Error("The SRT file is empty.");
@@ -204,14 +132,14 @@ $("srt-file").addEventListener("change",async()=>{
  if(!f)return;
  try{
   const text=await f.text();
-  youtubeTranscript=parseSrt(text);
-  $("youtube-transcript").textContent=youtubeTranscript;
-  $("youtube-caption-status").textContent="SRT loaded · "+youtubeTranscript.split(/\s+/).filter(Boolean).length+" words · "+f.name;
+  importedCaptions=parseSrt(text);
+  $("imported-captions").textContent=importedCaptions;
+  $("imported-caption-status").textContent="SRT loaded · "+importedCaptions.split(/\s+/).filter(Boolean).length+" words · "+f.name;
   $("srt-file-name").textContent=f.name;
   $("export-transcripts").disabled=false;
  }catch(e){
-  $("youtube-caption-status").textContent="Could not read SRT: "+(e.message||e);
-  $("youtube-transcript").textContent="No captions loaded.";
+  $("imported-caption-status").textContent="Could not read SRT: "+(e.message||e);
+  $("imported-captions").textContent="No captions loaded.";
   $("srt-file-name").textContent="Or load an existing .srt subtitle file";
  }
 });
@@ -354,7 +282,7 @@ $("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;
 $("transcribe-full").addEventListener("click",async()=>{if(asrBusy||!audio)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();await transcribeWholeFile()}catch(e){asrStatus("Full-file transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrStatus("Vosk unloaded. Memory released.");asrBusy=false;renderTranscripts()}});
 $("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrBusy=false;renderTranscripts()}});
 window.addEventListener("pagehide",()=>{if(transcriber){try{transcriber.terminate()}catch{}transcriber=null}});
-$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(youtubeTranscript)lines.unshift("IMPORTED CAPTIONS / SRT\n"+youtubeTranscript);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
+$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(importedCaptions)lines.unshift("IMPORTED CAPTIONS / SRT\n"+importedCaptions);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
