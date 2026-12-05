@@ -202,7 +202,7 @@ $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);stat
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add split points or load an SRT file first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
- if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
+ if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!(matchedRanges?matchedRanges.length:splitPoints.length)){status("No split parts have been added.");return}
  busy=true;const btn=$("upload-hf");btn.disabled=true;$("upload-progress").classList.remove("hidden");$("upload-fill").style.width="0%";
  try{
   const all=outputs(),selected=[];if(wantFull)selected.push(all[0]);if(wantParts)selected.push(...all.slice(1));const prefix=folder?folder+"/":"";
