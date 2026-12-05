@@ -1,9 +1,9 @@
 (() => {
   "use strict";
-  const MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx";
+  const MODEL_URL = "https://huggingface.co/aaatmy/uvr-mdx-net-onnx/resolve/main/UVR-MDX-NET-Voc_FT.onnx";
   const DB_NAME = "stemlab-model-storage";
   const STORE_NAME = "models";
-  const MODEL_KEY = "htdemucs-fp16-v1";
+  const MODEL_KEY = "uvr-mdx-vocft-v1";
   const $ = (id) => document.getElementById(id);
   const button = $("download-button");
   let downloading = false;
@@ -49,7 +49,7 @@
   function setSaved() {
     $("state-dot").classList.add("good");
     $("state-title").textContent = "Model saved in this browser";
-    $("state-subtitle").textContent = "HTDemucs is ready to use. No repeat download needed.";
+    $("state-subtitle").textContent = "UVR-MDX-Net Voc FT is ready. No repeat download needed.";
     button.textContent = "✓ Model already saved";
     button.disabled = false;
   }
@@ -73,7 +73,7 @@
         progress("Already saved", "Found the model in browser storage (" + formatBytes(existing.byteLength || existing.length || 0) + ").", 100);
         return;
       }
-      progress("Connecting to model host", "Requesting the HTDemucs model from Hugging Face…", 1);
+      progress("Connecting to model host", "Requesting the UVR-MDX-Net model from Hugging Face…", 1);
       const response = await fetch(MODEL_URL, {cache:"no-store"});
       if (!response.ok) throw new Error("Model host returned HTTP " + response.status + ".");
       if (!response.body || !response.body.getReader) throw new Error("This browser cannot stream the download, so progress cannot be displayed.");
@@ -115,7 +115,7 @@
       $("state-subtitle").textContent = "Download it once to keep it in this browser.";
       button.textContent = "↓ Download and save model";
       button.disabled = false;
-      progress("Ready", "Press the button to begin downloading the approximately 166 MB model.", 0);
+      progress("Ready", "Press the button to begin downloading the approximately 66.8 MB model.", 0);
     }
   }).catch((err) => {
     $("state-title").textContent = "Browser storage unavailable";
