@@ -89,7 +89,6 @@
     <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
     <p class="security-note">🔒 The token is used only in this browser tab. It is never saved to storage or sent anywhere except Hugging Face. Use a fine-grained token with write access only to the target repository. Clearing or closing this page removes it from memory.</p>
   </section>
-</main>
   <section class="editor-panel hf-panel">
     <div class="section-label">GITHUB DATASET BACKUP</div>
     <h2>Save the TTS dataset to GitHub.</h2>
@@ -103,6 +102,8 @@
     <p class="security-note">Use a fine-grained token with Contents: Read and write access to this repository. ZIP files up to 45 MiB can be uploaded this way. Larger datasets should use Git LFS or Hugging Face Datasets. The token is not saved.</p>
     <p id="github-status" class="status-line">Split the SRT captions into audio parts to enable dataset export.</p>
   </section>
+</main>
+
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
 <script type="module" src="./editor.js?v=28"></script>
 </body>
