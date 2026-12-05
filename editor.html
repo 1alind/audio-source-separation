@@ -28,9 +28,10 @@
     <div class="wave-head"><div><span class="section-label">WAVEFORM</span><span class="hint">Drag across the waveform to select a region</span></div><span class="time-readout" id="selection-time">No selection</span></div>
     <div class="wave-wrap"><canvas id="waveform" aria-label="Audio waveform. Drag to select a time range."></canvas></div>
     <audio id="player" controls preload="metadata"></audio>
+    <div class="manual-mute"><span class="section-label">MUTE BY TIME</span><div class="time-inputs"><label>Start<input id="mute-start" type="text" inputmode="decimal" placeholder="00:12.5"></label><label>End<input id="mute-end" type="text" inputmode="decimal" placeholder="00:18"></label><button id="mute-manual" class="action-button" type="button" disabled>Mute time range</button></div><span class="hint">Use seconds (12.5) or MM:SS (00:12.5).</span></div>
     <div class="selection-actions">
       <button id="mute-selection" class="action-button" type="button" disabled>Mute selection</button>
-      <button id="add-part" class="action-button secondary" type="button" disabled>Add as split part</button>
+      <button id="add-part" class="action-button secondary" type="button" disabled>Add selection as split part</button>
       <button id="clear-selection" class="action-button subtle" type="button" disabled>Clear selection</button>
     </div>
     <div class="edit-columns">
@@ -39,8 +40,8 @@
         <div id="mute-list" class="range-list"><p class="empty-state">No muted regions yet.</p></div>
       </div>
       <div class="edit-list">
-        <div class="list-heading"><div><span class="section-label">SPLIT PARTS</span><span class="hint">Each selection becomes a separate file</span></div><span class="count" id="part-count">0</span></div>
-        <div id="part-list" class="range-list"><p class="empty-state">Select a region and add it here.</p></div>
+        <div class="list-heading"><div><span class="section-label">SPLIT PARTS</span><span class="hint">Click the waveform to add cut points</span></div><span class="count" id="part-count">0</span></div>
+        <div id="part-list" class="range-list"><p class="empty-state">Click anywhere on the waveform to add a cut point.</p></div>
       </div>
     </div>
     <div class="export-row">
@@ -70,6 +71,6 @@
   </section>
 </main>
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=1"></script>
+<script type="module" src="./editor.js?v=2"></script>
 </body>
 </html>
