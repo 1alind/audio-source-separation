@@ -2,10 +2,8 @@
 
 A static, browser-only UVR-MDX-Net vocal and instrumental separator. It separates music into two WAV stems:
 
-- Drums
-- Bass
-- Other instruments
 - Vocals
+- Instrumental
 
 ## Run
 
