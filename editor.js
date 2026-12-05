@@ -117,19 +117,40 @@ async function transcribeSamples(samples){
  const context=new AudioContext();
  const buffer=context.createBuffer(1,samples.length,16000);
  buffer.copyToChannel(samples,0);
- const silence=context.createBuffer(1,Math.round(16000*1.5),16000);
+ let firstResponseResolve,finalResolve,firstResponseDone=false,finalRequested=false;
  let finalText="",partialText="";
+ const firstResponse=new Promise((resolve,reject)=>{
+  firstResponseResolve=resolve;
+  setTimeout(()=>reject(new Error("Vosk did not respond to the audio chunk")),15000);
+ });
  recognizer.on("result",message=>{
   const value=(message?.result?.text||"").trim();
   if(value)finalText+=(finalText?" ":"")+value;
+  if(!firstResponseDone){
+   firstResponseDone=true;
+   firstResponseResolve();
+  }else if(finalRequested&&finalResolve){
+   finalResolve();
+   finalResolve=null;
+  }
  });
  recognizer.on("partialresult",message=>{
   partialText=(message?.result?.partial||"").trim();
+  if(!firstResponseDone){
+   firstResponseDone=true;
+   firstResponseResolve();
+  }
  });
  try{
   recognizer.acceptWaveform(buffer);
-  recognizer.acceptWaveform(silence);
-  await new Promise(resolve=>setTimeout(resolve,1200));
+  await firstResponse;
+  const finalResult=new Promise((resolve,reject)=>{
+   finalResolve=resolve;
+   setTimeout(()=>reject(new Error("Vosk final-result timeout")),15000);
+  });
+  finalRequested=true;
+  recognizer.retrieveFinalResult();
+  await finalResult;
   return (finalText||partialText).trim();
  }finally{
   recognizer.remove();
