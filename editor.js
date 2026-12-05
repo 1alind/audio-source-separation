@@ -1,4 +1,3 @@
-import { uploadFilesWithProgress } from "https://esm.sh/@huggingface/hub";
 "use strict";
 const $=id=>document.getElementById(id);
 const fileInput=$("audio-file"),canvas=$("waveform"),ctx=canvas.getContext("2d"),player=$("player");
@@ -67,6 +66,26 @@ function outputs(){if(!audio||!file)throw Error("Load an audio file first.");con
 function download(item){const u=URL.createObjectURL(item.blob),a=document.createElement("a");a.href=u;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);status("Edited WAV exported.")}catch(e){status(e.message)}});
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add at least one split part first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
+async function cleanupLegacyASRCache(){
+ if(!("caches" in window))return;
+ try{
+  const names=await caches.keys();
+  if(!names.includes("transformers-cache"))return;
+  const cache=await caches.open("transformers-cache");
+  const keys=await cache.keys();
+  const oldModels=keys.filter(r=>/whisper-tiny|moonshine-tiny/i.test(r.url));
+  await Promise.all(oldModels.map(r=>cache.delete(r)));
+ }catch(e){console.warn("Legacy ASR cache cleanup skipped:",e)}
+}
+async function unloadTranscriber(){
+ if(transcriber){
+  try{transcriber.terminate()}catch(e){console.warn("Vosk cleanup:",e)}
+  transcriber=null;
+ }
+ const script=document.querySelector('script[data-stemlab-vosk="1"]');
+ if(script)script.remove();
+ try{delete window.Vosk}catch(e){window.Vosk=undefined}
+}
 async function loadTranscriber(){
  if(transcriber)return transcriber;
  asrStatus("Loading Vosk browser engine…");
@@ -74,6 +93,7 @@ async function loadTranscriber(){
   if(!window.Vosk){
    await new Promise((resolve,reject)=>{
     const script=document.createElement("script");
+    script.dataset.stemlabVosk="1";
     script.src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js";
     script.onload=resolve;
     script.onerror=()=>reject(new Error("Could not load Vosk browser engine"));
@@ -83,7 +103,7 @@ async function loadTranscriber(){
   asrStatus("Downloading Vosk English model · about 40 MB…");
   transcriber=await window.Vosk.createModel("https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz");
   transcriber.setLogLevel(-2);
-  asrStatus("Vosk English is ready. Model is cached by the browser.");
+  asrStatus("Vosk English is ready in memory.");
   return transcriber;
  }catch(error){
   transcriber=null;
@@ -151,9 +171,10 @@ async function transcribeRange(r){
  }finally{samples.fill(0)}
  renderTranscripts();
 }
-$("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{await loadTranscriber()}catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
-$("transcribe-full").addEventListener("click",async()=>{if(asrBusy||!audio)return;asrBusy=true;renderTranscripts();try{await transcribeWholeFile()}catch(e){asrStatus("Full-file transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
-$("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
+$("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{if(transcriber){await unloadTranscriber();asrStatus("Vosk unloaded. Memory released.");$("load-asr").textContent="Load Vosk English"}else{await cleanupLegacyASRCache();await loadTranscriber();$("load-asr").textContent="Unload Vosk"} }catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
+$("transcribe-full").addEventListener("click",async()=>{if(asrBusy||!audio)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();await transcribeWholeFile()}catch(e){asrStatus("Full-file transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrStatus("Vosk unloaded. Memory released.");asrBusy=false;renderTranscripts()}});
+$("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrBusy=false;renderTranscripts()}});
+window.addEventListener("pagehide",()=>{if(transcriber){try{transcriber.terminate()}catch{}transcriber=null}});
 $("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
@@ -163,6 +184,7 @@ $("upload-hf").addEventListener("click",async()=>{
   const all=outputs(),selected=[];if(wantFull)selected.push(all[0]);if(wantParts)selected.push(...all.slice(1));const prefix=folder?folder+"/":"";
   const files=selected.map(x=>({path:prefix+x.name,content:x.blob}));
   const repo={type,name:repoName};let finalResult;
+  const {uploadFilesWithProgress}=await import("https://esm.sh/@huggingface/hub");
   for await (const ev of await uploadFilesWithProgress({repo,accessToken:token,files,commitTitle:"Upload edited audio parts",useWebWorkers:false})){
    const total=ev.total||0,loaded=ev.loaded||0,pct=total?Math.round(loaded/total*100):0;$("upload-fill").style.width=clamp(pct,0,99)+"%";$("upload-detail").textContent=ev.message||ev.type||"Uploading to Hugging Face…";
    if(ev.type==="done")finalResult=ev;
