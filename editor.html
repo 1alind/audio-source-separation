@@ -49,6 +49,18 @@
       <button id="export-parts" class="action-button secondary" type="button" disabled>Export split parts</button>
     </div>
     <p id="editor-status" class="status-line">Choose an audio file to begin.</p>
+    <div class="transcribe-panel">
+      <div class="section-label">LOCAL AI TRANSCRIPTION</div>
+      <h2>Turn speech into text.</h2>
+      <p class="hint">Whisper runs inside your browser. The model downloads once and is cached by the browser. Audio is not uploaded.</p>
+      <div class="transcribe-actions">
+        <button id="load-asr" class="action-button secondary" type="button">Download / load Whisper model</button>
+        <button id="transcribe-all" class="primary-button" type="button" disabled>Transcribe all split parts</button>
+        <button id="export-transcripts" class="action-button subtle" type="button" disabled>Export transcripts (.txt)</button>
+      </div>
+      <p id="asr-status" class="status-line">Model not loaded.</p>
+      <div id="transcript-list" class="transcript-list"><p class="empty-state">Transcripts will appear here, one per split part.</p></div>
+    </div>
   </section>
 
   <section class="editor-panel hf-panel">
@@ -71,6 +83,6 @@
   </section>
 </main>
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=3"></script>
+<script type="module" src="./editor.js?v=4"></script>
 </body>
 </html>
