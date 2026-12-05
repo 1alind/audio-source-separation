@@ -69,16 +69,22 @@ $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);stat
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add at least one split part first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
 async function loadTranscriber(){
  if(transcriber)return transcriber;
- asrStatus("Downloading Whisper model and runtime. First load may take a while…");
+ asrStatus("Loading Transformers.js runtime…");
  const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
  env.useBrowserCache=true;
  const model="onnx-community/whisper-tiny";
- try{
-  transcriber=await pipeline("automatic-speech-recognition",model,{device:"webgpu",dtype:"fp16",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%");else if(p.status==="done")asrStatus("Model files ready. Preparing Whisper…")}});
- }catch(webgpuError){
-  asrStatus("WebGPU unavailable. Loading the CPU/WASM version…");
-  transcriber=await pipeline("automatic-speech-recognition",model,{device:"wasm",dtype:"q8",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%")}});
- }
+ asrStatus("Preparing Whisper for Safari (WASM · q8)…");
+ transcriber=await pipeline("automatic-speech-recognition",model,{
+  device:"wasm",
+  dtype:"q8",
+  progress_callback:p=>{
+   const name=p.file||"model";
+   if(p.status==="initiate")asrStatus("Starting download: "+name);
+   else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
+   else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
+   else asrStatus("Preparing Whisper · "+name);
+  }
+ });
  asrStatus("Whisper is ready. Model files are cached in this browser.");
  return transcriber;
 }
