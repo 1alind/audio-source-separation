@@ -72,7 +72,7 @@ async function loadTranscriber(){
  env.useBrowserCache=true;
  const model="onnx-community/whisper-tiny";
  try{
-  transcriber=await pipeline("automatic-speech-recognition",model,{device:"webgpu",dtype:"q8",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%");else if(p.status==="done")asrStatus("Model files ready. Preparing Whisper…")}});
+  transcriber=await pipeline("automatic-speech-recognition",model,{device:"webgpu",dtype:"fp16",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%");else if(p.status==="done")asrStatus("Model files ready. Preparing Whisper…")}});
  }catch(webgpuError){
   asrStatus("WebGPU unavailable. Loading the CPU/WASM version…");
   transcriber=await pipeline("automatic-speech-recognition",model,{device:"wasm",dtype:"q8",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%")}});
@@ -99,7 +99,7 @@ async function transcribeRange(r){
 }
 $("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{await loadTranscriber()}catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
 $("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
-$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\\n"+t)}if(!lines.length)return;download({name:(file?.name.replace(/\\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\\n\\n")],{type:"text/plain;charset=utf-8"})})});
+$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
