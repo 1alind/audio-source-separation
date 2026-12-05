@@ -77,12 +77,52 @@ function drawWave(){
 }
 function updateSelection(){const has=!!selection;$("selection-time").textContent=has?fmt(selection.start)+" → "+fmt(selection.end)+" ("+fmt(selection.end-selection.start)+")":"No selection";$("mute-selection").disabled=!has;$("add-part").disabled=!has;$("clear-selection").disabled=!has;drawWave()}
 function drawRanges(){
- $("mute-count").textContent=muted.length;$("part-count").textContent=splitPoints.length;
- const render=(id,arr,kind)=>{const box=$(id);box.replaceChildren();if(!arr.length){const p=document.createElement("p");p.className="empty-state";p.textContent=kind==="mute"?"No muted regions yet.":"Click the waveform to add a cut point.";box.append(p);return}
- arr.forEach((r,i)=>{const row=document.createElement("div");row.className="range-item";const label=document.createElement("span");label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);if(kind==="cut"){const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.title="Listen to this split part";listen.addEventListener("click",()=>{const ranges=partRanges();const part=ranges[i];if(part)playPart(part.start,part.end)});row.append(label,listen)}else row.append(label);const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";del.addEventListener("click",()=>{arr.splice(i,1);drawRanges();drawWave();if(kind==="cut")$("export-parts").disabled=!splitPoints.length});row.append(del);box.append(row)})};
- render("mute-list",muted,"mute");render("part-list",splitPoints,"cut");renderTranscripts()
+ $("mute-count").textContent=muted.length;
+ $("part-count").textContent=matchedRanges?matchedRanges.length:splitPoints.length;
+ const render=(id,arr,kind)=>{
+  const box=$(id);box.replaceChildren();
+  if(!arr.length){
+   const p=document.createElement("p");p.className="empty-state";
+   p.textContent=kind==="mute"?"No muted regions yet.":"Click the waveform to add a cut point.";
+   box.append(p);return;
+  }
+  arr.forEach((r,i)=>{
+   const row=document.createElement("div");row.className="range-item";
+   const label=document.createElement("span");
+   label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);
+   if(kind==="cut"){
+    const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";
+    listen.title="Listen to this split part";
+    listen.addEventListener("click",()=>{const ranges=partRanges();const part=ranges[i];if(part)playPart(part.start,part.end)});
+    row.append(label,listen);
+   }else row.append(label);
+   const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";
+   del.addEventListener("click",()=>{
+    arr.splice(i,1);drawRanges();drawWave();
+    if(kind==="cut")$("export-parts").disabled=matchedRanges?!matchedRanges.length:!splitPoints.length;
+   });
+   row.append(del);box.append(row);
+  });
+ };
+ render("mute-list",muted,"mute");
+ if(matchedRanges){
+  const box=$("part-list");box.replaceChildren();
+  matchedRanges.forEach((r,i)=>{
+   const row=document.createElement("div");row.className="range-item";
+   const label=document.createElement("span");label.textContent="Caption "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
+   const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";
+   listen.addEventListener("click",()=>playPart(r.start,r.end));
+   const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove segment";
+   del.addEventListener("click",()=>{
+    matchedRanges.splice(i,1);
+    splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&t<audio.duration))].sort((x,y)=>x-y);
+    drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;
+   });
+   row.append(label,listen,del);box.append(row);
+  });
+ }else render("part-list",splitPoints,"cut");
 }
-function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
 async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;importedCaptions="";importedCueRanges=[];$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";$("export-parts").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
