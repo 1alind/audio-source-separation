@@ -57,6 +57,11 @@
         <input id="youtube-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube video URL">
         <button id="get-youtube-captions" class="action-button secondary" type="button">Get captions</button>
       </div>
+      <div class="srt-upload-controls">
+        <label for="srt-file" class="action-button secondary">Upload SRT file</label>
+        <input id="srt-file" type="file" accept=".srt,application/x-subrip,text/plain">
+        <span id="srt-file-name" class="hint">Or load an existing .srt subtitle file</span>
+      </div>
       <p id="youtube-caption-status" class="status-line">No YouTube video checked yet.</p>
       <div class="transcript-item"><strong>YOUTUBE CAPTIONS</strong><p id="youtube-transcript">No captions loaded yet.</p></div>
       <div class="section-label" style="margin-top:22px">LOCAL AI TRANSCRIPTION</div>
