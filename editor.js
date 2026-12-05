@@ -540,4 +540,4 @@ $("mute-manual").disabled=true;
 $("download-hf-audio").addEventListener("click",downloadHaithamAudioLibrary);
 for(const id of ["hf-token","hf-repo","hf-type","hf-folder","speaker-id","upload-full","upload-parts"]){$(id).addEventListener("input",queueHfSettingsSave);$(id).addEventListener("change",()=>saveHfSettings().catch(e=>status("Could not save Hugging Face settings: "+(e.message||e))))}
 drawWave();drawRanges();updateSelection();
-(async()=>{await restoreHfSettings();await restoreLastAudio();await restoreLastSrt();await renderFileLibrary();const saved=(await allLibraryRecords()).some(x=>x.kind==="audio");if(!saved)await downloadHaithamAudioLibrary()})();
+(async()=>{await restoreHfSettings();await restoreLastAudio();await restoreLastSrt();await renderFileLibrary();await downloadHaithamAudioLibrary()})();
