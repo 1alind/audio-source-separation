@@ -73,7 +73,7 @@
   <section class="editor-panel hf-panel">
     <div class="section-label">HUGGING FACE UPLOAD</div>
     <h2>Send your exports to the Hub.</h2>
-    <p class="hint hf-description">Upload the edited full track, split parts, or both to a repository you control.</p>
+    <p class="hint hf-description">Upload the edited audio, split parts, and complete TTS training package to your Hugging Face Dataset repository.</p>
     <div class="hf-grid">
       <label>Speaker ID<input id="speaker-id" type="text" value="speaker_01" placeholder="speaker_01"></label>
       <label>Access token<input id="hf-token" type="password" autocomplete="off" placeholder="hf_••••••••••••••••" spellcheck="false"></label>
@@ -86,25 +86,13 @@
       <label><input id="upload-parts" type="checkbox" checked> Split parts</label>
     </div>
     <button id="upload-hf" class="primary-button" type="button" disabled>Upload selected exports to Hugging Face</button>
+    <button id="upload-complete-tts-hf" class="primary-button" type="button" disabled>Upload everything to Hugging Face Dataset</button>
     <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
     <p class="security-note">🔒 The token is used only in this browser tab. It is never saved to storage or sent anywhere except Hugging Face. Use a fine-grained token with write access only to the target repository. Clearing or closing this page removes it from memory.</p>
-  </section>
-  <section class="editor-panel hf-panel">
-    <div class="section-label">GITHUB DATASET BACKUP</div>
-    <h2>Save the TTS dataset to GitHub.</h2>
-    <p class="hint hf-description">Uploads the generated ZIP to a repository you control. The token stays in this browser tab and is sent only to api.github.com.</p>
-    <div class="hf-grid">
-      <label>GitHub fine-grained token<input id="gh-token" type="password" autocomplete="off" placeholder="github_pat_••••••••" spellcheck="false"></label>
-      <label>Repository ID<input id="gh-repo" type="text" placeholder="username/repository-name" spellcheck="false"></label>
-      <label>File path<input id="gh-path" type="text" value="datasets/haitham_tts_dataset.zip"></label>
-    </div>
-    <button id="upload-github" class="primary-button" type="button" disabled>Save TTS dataset to GitHub</button>
-    <p class="security-note">Use a fine-grained token with Contents: Read and write access to this repository. ZIP files up to 45 MiB can be uploaded this way. Larger datasets should use Git LFS or Hugging Face Datasets. The token is not saved.</p>
-    <p id="github-status" class="status-line">Split the SRT captions into audio parts to enable dataset export.</p>
   </section>
 </main>
 
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=28"></script>
+<script type="module" src="./editor.js?v=29"></script>
 </body>
 </html>
