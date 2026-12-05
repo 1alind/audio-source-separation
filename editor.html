@@ -65,6 +65,7 @@
         <button id="split-to-captions" class="primary-button" type="button" disabled>Split audio to match subtitles</button>
         <button id="export-captions" class="action-button subtle" type="button" disabled>Export captions (.txt)</button>
         <button id="export-srt" class="action-button subtle" type="button" disabled>Export edited SRT</button>
+        <button id="export-tts-dataset" class="action-button secondary" type="button" disabled>Export TTS dataset (.zip)</button>
       </div>
     </div>
   </section>
@@ -74,6 +75,7 @@
     <h2>Send your exports to the Hub.</h2>
     <p class="hint hf-description">Upload the edited full track, split parts, or both to a repository you control.</p>
     <div class="hf-grid">
+      <label>Speaker ID<input id="speaker-id" type="text" value="speaker_01" placeholder="speaker_01"></label>
       <label>Access token<input id="hf-token" type="password" autocomplete="off" placeholder="hf_••••••••••••••••" spellcheck="false"></label>
       <label>Repository ID<input id="hf-repo" type="text" placeholder="username/dataset-name" spellcheck="false"></label>
       <label>Repository type<select id="hf-type"><option value="dataset">Dataset</option><option value="model">Model</option><option value="space">Space</option></select></label>
@@ -89,6 +91,6 @@
   </section>
 </main>
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=27"></script>
+<script type="module" src="./editor.js?v=28"></script>
 </body>
 </html>
