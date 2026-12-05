@@ -69,32 +69,53 @@ $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);stat
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add at least one split part first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
 async function loadTranscriber(){
  if(transcriber)return transcriber;
- asrStatus("Loading Moonshine runtime…");
- const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
- env.useBrowserCache=true;
- const model="onnx-community/moonshine-tiny-ONNX";
- asrStatus("Preparing Moonshine English (WASM · INT8)…");
+ asrStatus("Loading Vosk browser engine…");
  try{
-  transcriber=await pipeline("automatic-speech-recognition",model,{
-   device:"wasm",
-   dtype:"q8",
-   progress_callback:p=>{
-    const name=p.file||"model";
-    if(p.status==="initiate")asrStatus("Starting download: "+name);
-    else if(p.status==="progress")asrStatus("Downloading "+name+" · "+Math.round(p.progress||0)+"%");
-    else if(p.status==="done")asrStatus("Downloaded "+name+" · loading model…");
-    else asrStatus("Preparing Moonshine · "+name);
-   }
-  });
-  asrStatus("Moonshine English is ready. Model files are cached in this browser.");
+  if(!window.Vosk){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js";
+    script.onload=resolve;
+    script.onerror=()=>reject(new Error("Could not load Vosk browser engine"));
+    document.head.appendChild(script);
+   });
+  }
+  asrStatus("Downloading Vosk English model · about 40 MB…");
+  transcriber=await window.Vosk.createModel("https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz");
+  transcriber.setLogLevel(-2);
+  asrStatus("Vosk English is ready. Model is cached by the browser.");
   return transcriber;
  }catch(error){
   transcriber=null;
-  asrStatus("Moonshine load failed: "+(error?.message||error));
+  asrStatus("Vosk load failed: "+(error?.message||error));
   throw error;
  }
 }
 
+async function transcribeSamples(samples){
+ const recognizer=new transcriber.KaldiRecognizer();
+ const context=new AudioContext();
+ const buffer=context.createBuffer(1,samples.length,16000);
+ buffer.copyToChannel(samples,0);
+ const silence=context.createBuffer(1,Math.round(16000*1.5),16000);
+ let finalText="",partialText="";
+ recognizer.on("result",message=>{
+  const value=(message?.result?.text||"").trim();
+  if(value)finalText+=(finalText?" ":"")+value;
+ });
+ recognizer.on("partialresult",message=>{
+  partialText=(message?.result?.partial||"").trim();
+ });
+ try{
+  recognizer.acceptWaveform(buffer);
+  recognizer.acceptWaveform(silence);
+  await new Promise(resolve=>setTimeout(resolve,1200));
+  return (finalText||partialText).trim();
+ }finally{
+  recognizer.remove();
+  await context.close().catch(()=>{});
+ }
+}
 function audioForASR(start,end){
  const targetRate=16000,srcRate=audio.sampleRate,from=Math.floor(start*srcRate),count=Math.max(1,Math.floor((end-start)*targetRate)),channels=Array.from({length:audio.numberOfChannels},(_,c)=>audio.getChannelData(c)),out=new Float32Array(count);
  for(let i=0;i<count;i++){
@@ -106,14 +127,13 @@ function audioForASR(start,end){
  return out;
 }
 async function transcribeWholeFile(){
- const pipe=await loadTranscriber();
+ await loadTranscriber();
  const chunkSeconds=25,total=Math.ceil(audio.duration/chunkSeconds),parts=[];
  for(let i=0;i<total;i++){
   const start=i*chunkSeconds,end=Math.min(audio.duration,start+chunkSeconds);
   asrStatus("Transcribing full audio · chunk "+(i+1)+" of "+total+" · "+fmt(start)+" – "+fmt(end));
   const samples=audioForASR(start,end);
-  const result=await pipe(samples,{sampling_rate:16000});
-  const text=(result.text||"").trim();
+  const text=await transcribeSamples(samples);
   if(text)parts.push(text);
   wholeTranscript=parts.join(" ").trim();
   $("full-transcript").textContent=wholeTranscript||"Transcribing…";
@@ -123,10 +143,12 @@ async function transcribeWholeFile(){
  renderTranscripts();
 }
 async function transcribeRange(r){
- const pipe=await loadTranscriber();asrStatus("Transcribing "+fmt(r.start)+" – "+fmt(r.end)+"…");
+ await loadTranscriber();asrStatus("Transcribing "+fmt(r.start)+" – "+fmt(r.end)+"…");
  const samples=audioForASR(r.start,r.end);
- const result=await pipe(samples,{sampling_rate:16000,chunk_length_s:30,stride_length_s:5});
- transcripts.set(r.key,(result.text||"").trim()||"[No speech detected]");
+ try{
+  const text=await transcribeSamples(samples);
+  transcripts.set(r.key,text||"[No speech detected]");
+ }finally{samples.fill(0)}
  renderTranscripts();
 }
 $("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{await loadTranscriber()}catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
