@@ -1,6 +1,6 @@
 # StemLab · Audio Source Separation
 
-A static, browser-only HTDemucs audio source separator. It separates music into four WAV stems:
+A static, browser-only UVR-MDX-Net vocal and instrumental separator. It separates music into four WAV stems:
 
 - Drums
 - Bass
@@ -21,11 +21,11 @@ You can also deploy the repository as a static site on Vercel or another HTTPS s
 
 ## How it works
 
-- Model: \`htdemucs_fp16weights.onnx\` from the open-source StemSplit demucs-onnx model exports.
+- Model: \`UVR-MDX-NET-Voc_FT.onnx\` from the open-source UVR public MDX-Net model export.
 - Runtime: ONNX Runtime Web (WASM).
 - Inference: entirely in the browser. The audio file is never uploaded.
-- The ONNX model is downloaded from Hugging Face on first use (about 166 MB) and can then be cached by the browser.
-- Audio is decoded/resampled by the browser AudioContext to 44.1 kHz, then processed in overlapping 7.8-second chunks.
+- The ONNX model is downloaded from Hugging Face on first use (about 66.8 MB) and can then be cached by the browser.
+- Audio is decoded/resampled by the browser AudioContext to 44.1 kHz, then processed in overlapping 5.93-second chunks.
 
 ## Notes
 
@@ -37,5 +37,5 @@ You can also deploy the repository as a static site on Vercel or another HTTPS s
 
 ## Credits
 
-- HTDemucs / Demucs model family: Meta Research.
+- UVR-MDX-Net Voc FT / Demucs model family: Meta Research.
 - ONNX browser export and runtime integration: [StemSplit/demucs-onnx](https://github.com/StemSplit/demucs-onnx).
