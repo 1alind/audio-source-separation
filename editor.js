@@ -98,18 +98,18 @@ window.addEventListener("resize",resizeCanvas);
 restoreLastAudio();
 
 function parseSrt(source){
- const clean=source.replace(/^\\uFEFF/,"").replace(/\\r/g,"");
- const blocks=clean.split(/\\n{2,}/);
+ const clean=source.replace(/^\uFEFF/,"").replace(/\r/g,"");
+ const blocks=clean.split(/\n{2,}/);
  const entries=[];
  for(const block of blocks){
-  const lines=block.split("\\n").map(x=>x.trim()).filter(Boolean);
-  const timeIndex=lines.findIndex(x=>/^(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}\\s+-->\\s+(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}/.test(x));
+  const lines=block.split("\n").map(x=>x.trim()).filter(Boolean);
+  const timeIndex=lines.findIndex(x=>/^(?:(?:\d{1,2}:)?\d{2}:\d{2})[,.]\d{3}\s+-->\s+(?:(?:\d{1,2}:)?\d{2}:\d{2})[,.]\d{3}/.test(x));
   if(timeIndex<0)continue;
-  const match=lines[timeIndex].match(/^((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})\\s+-->\\s+((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})/);
+  const match=lines[timeIndex].match(/^((?:\d{1,2}:)?\d{2}:\d{2})[,.](\d{3})\s+-->\s+((?:\d{1,2}:)?\d{2}:\d{2})[,.](\d{3})/);
   if(!match)continue;
   const toSeconds=(clock,ms)=>clock.split(":").reduce((n,v)=>n*60+Number(v),0)+Number(ms)/1000;
   const start=toSeconds(match[1],match[2]),end=toSeconds(match[3],match[4]);
-  const text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").replace(/\\{\\\\an\\d+\\}/g,"").trim();
+  const text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").replace(/\{\\an\d+\}/g,"").trim();
   if(text&&end>start)entries.push({start,end,text});
  }
  if(!entries.length)throw Error("No valid SRT subtitle cues were found.");
@@ -120,7 +120,7 @@ $("srt-file").addEventListener("change",async()=>{
  if(!f)return;
  try{
   importedCueRanges=parseSrt(await f.text());
-  importedCaptions=importedCueRanges.map(x=>"["+fmt(x.start)+"] "+x.text).join("\\n");
+  importedCaptions=importedCueRanges.map(x=>"["+fmt(x.start)+"] "+x.text).join("\n");
   matchedRanges=null;splitPoints=[];
   $("imported-captions").textContent=importedCaptions;
   $("imported-caption-status").textContent="SRT loaded · "+importedCueRanges.length+" cues · "+f.name;
@@ -149,7 +149,7 @@ $("split-to-captions").addEventListener("click",()=>{
 });
 $("export-captions").addEventListener("click",()=>{
  if(!importedCaptions)return;
- download({name:(file?.name.replace(/\\.[^.]+$/,"")||"audio")+"_captions.txt",blob:new Blob([importedCaptions],{type:"text/plain;charset=utf-8"})});
+ download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_captions.txt",blob:new Blob([importedCaptions],{type:"text/plain;charset=utf-8"})});
 });
 function parseTime(value){const s=value.trim();if(!s)return NaN;if(/^\d+(?:\.\d+)?$/.test(s))return Number(s);const m=s.match(/^(?:(\d+):)?([0-5]?\d)(?:\.(\d+))?$/);if(!m)return NaN;return Number(m[1]||0)*60+Number(m[2])+Number("0."+(m[3]||"0"))}
 $("mute-manual").addEventListener("click",()=>{if(!audio)return;const start=parseTime($("mute-start").value),end=parseTime($("mute-end").value);if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>audio.duration||end<=start){status("Enter a valid mute range within the audio duration.");return}muted.push({start,end});muted.sort((a,b)=>a.start-b.start);$("mute-start").value="";$("mute-end").value="";drawRanges();drawWave();status("Muted "+fmt(start)+" to "+fmt(end)+".")});
