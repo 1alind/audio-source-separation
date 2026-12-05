@@ -112,11 +112,11 @@ function youtubeVideoId(value){
  try{
   const u=new URL(value.trim());
   if(u.hostname==="youtu.be")return u.pathname.split("/").filter(Boolean)[0]||"";
-  if(!/(^|\\.)youtube\\.com$/.test(u.hostname))return "";
+  if(!/(^|\.)youtube\.com$/.test(u.hostname))return "";
   if(u.pathname==="/watch")return u.searchParams.get("v")||"";
-  const m=u.pathname.match(/^\\/(?:shorts|embed|live)\\/([\\w-]{11})/);
+  const m=u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/);
   return m?.[1]||"";
- }catch{return /^[\\w-]{11}$/.test(value.trim())?value.trim():""}
+ }catch{return /^[\w-]{11}$/.test(value.trim())?value.trim():""}
 }
 function captionText(data){
  const root=data?.transcript||data?.data||data;
@@ -126,7 +126,7 @@ function captionText(data){
    const sec=Number(s.start??s.startTime??0);
    const stamp=Number.isFinite(sec)?"["+fmt(sec)+"] ":"";
    return stamp+String(s.text??s.content??"").trim();
-  }).filter(x=>x.trim()).join("\\n");
+  }).filter(x=>x.trim()).join("\n");
  }
  if(typeof root?.text==="string")return root.text;
  if(typeof root?.transcript==="string")return root.transcript;
@@ -171,7 +171,7 @@ async function fetchYoutubeCaptions(){
   youtubeTranscript=captionText(transcriptData);
   if(!youtubeTranscript)throw Error("The registry returned no readable caption segments.");
   $("youtube-transcript").textContent=youtubeTranscript;
-  status.textContent="Captions loaded · "+youtubeTranscript.split(/\\s+/).filter(Boolean).length+" words · "+(transcriptData.language||transcriptData.transcript?.language||"language not specified")+".";
+  status.textContent="Captions loaded · "+youtubeTranscript.split(/\s+/).filter(Boolean).length+" words · "+(transcriptData.language||transcriptData.transcript?.language||"language not specified")+".";
   $("export-transcripts").disabled=false;
  }catch(e){
   status.textContent="Could not get captions: "+(e?.message||e);
