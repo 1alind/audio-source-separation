@@ -50,20 +50,16 @@
     </div>
     <p id="editor-status" class="status-line">Choose an audio file to begin.</p>
     <div class="transcribe-panel">
-      <div class="section-label">YOUTUBE CAPTIONS</div>
-      <h2>Get the video's existing captions.</h2>
-      <p class="hint">Paste a public YouTube link. StemLab checks the free Transcript Registry. No audio file is downloaded to StemLab.</p>
-      <div class="youtube-caption-controls">
-        <input id="youtube-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube video URL">
-        <button id="get-youtube-captions" class="action-button secondary" type="button">Get captions</button>
-      </div>
+      <div class="section-label">IMPORT SUBTITLES</div>
+      <h2>Load an existing SRT file.</h2>
+      <p class="hint">Import subtitle text from a local .srt file. Nothing is fetched from YouTube or another URL.</p>
       <div class="srt-upload-controls">
         <label for="srt-file" class="action-button secondary">Upload SRT file</label>
         <input id="srt-file" type="file" accept=".srt,application/x-subrip,text/plain">
-        <span id="srt-file-name" class="hint">Or load an existing .srt subtitle file</span>
+        <span id="srt-file-name" class="hint">Choose a local .srt subtitle file</span>
       </div>
-      <p id="youtube-caption-status" class="status-line">No YouTube video checked yet.</p>
-      <div class="transcript-item"><strong>YOUTUBE CAPTIONS</strong><p id="youtube-transcript">No captions loaded yet.</p></div>
+      <p id="imported-caption-status" class="status-line">No subtitle file loaded.</p>
+      <div class="transcript-item"><strong>IMPORTED SUBTITLES</strong><p id="imported-captions">No captions loaded yet.</p></div>
       <div class="section-label" style="margin-top:22px">LOCAL AI TRANSCRIPTION</div>
       <h2>Turn speech into text.</h2>
       <p class="hint">Vosk English runs inside your browser. The model downloads once and is cached by the browser. Audio is not uploaded.</p>
