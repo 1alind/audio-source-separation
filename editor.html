@@ -61,6 +61,14 @@
       </div>
       <p id="imported-caption-status" class="status-line">No subtitle file loaded.</p>
       <div class="transcript-item"><strong>IMPORTED SUBTITLES</strong><p id="imported-captions">No captions loaded yet.</p></div>
+      <div class="browser-library">
+        <div class="section-label">BROWSER FILE LIBRARY</div>
+        <p class="hint">Select multiple MP3/audio and SRT files together. Files with the same filename (without extension) are paired automatically and kept in this browser.</p>
+        <label class="action-button secondary srt-picker">Add multiple audio + SRT files
+          <input id="library-files" type="file" multiple accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac,.opus,.srt">
+        </label>
+        <div id="browser-file-library" class="range-list">Loading saved files…</div>
+      </div>
       <div class="transcribe-actions">
         <button id="split-to-captions" class="primary-button" type="button" disabled>Split audio to match subtitles</button>
         <button id="export-captions" class="action-button subtle" type="button" disabled>Export captions (.txt)</button>
@@ -88,11 +96,11 @@
     <button id="upload-hf" class="primary-button" type="button" disabled>Upload selected exports to Hugging Face</button>
     <button id="upload-complete-tts-hf" class="primary-button" type="button" disabled>Upload everything to Hugging Face Dataset</button>
     <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
-    <p class="security-note">🔒 The token is used only in this browser tab. It is never saved to storage or sent anywhere except Hugging Face. Use a fine-grained token with write access only to the target repository. Clearing or closing this page removes it from memory.</p>
+    <p class="security-note">🔒 Hugging Face settings, including your token, are saved in this browser’s IndexedDB and restored on this device. The token is not encrypted by this app. It is sent only to Hugging Face during upload. Do not use this on a shared device.</p>
   </section>
 </main>
 
 <footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=29"></script>
+<script type="module" src="./editor.js?v=30"></script>
 </body>
 </html>
