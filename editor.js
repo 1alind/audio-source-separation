@@ -72,8 +72,8 @@ async function loadTranscriber(){
  asrStatus("Loading Moonshine runtime…");
  const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
  env.useBrowserCache=true;
- const model="onnx-community/moonshine-tiny-ar-ONNX";
- asrStatus("Preparing Moonshine Arabic (WASM · INT8)…");
+ const model="onnx-community/moonshine-tiny-ONNX";
+ asrStatus("Preparing Moonshine English (WASM · INT8)…");
  try{
   transcriber=await pipeline("automatic-speech-recognition",model,{
    device:"wasm",
@@ -86,7 +86,7 @@ async function loadTranscriber(){
     else asrStatus("Preparing Moonshine · "+name);
    }
   });
-  asrStatus("Moonshine Arabic is ready. Model files are cached in this browser.");
+  asrStatus("Moonshine English is ready. Model files are cached in this browser.");
   return transcriber;
  }catch(error){
   transcriber=null;
