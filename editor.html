@@ -54,8 +54,9 @@
       <h2>Load an existing SRT file.</h2>
       <p class="hint">Import subtitle text from a local .srt file. Nothing is fetched from YouTube or another URL.</p>
       <div class="srt-upload-controls">
-        <label for="srt-file" class="action-button secondary">Upload SRT file</label>
-        <input id="srt-file" type="file" accept=".srt,application/x-subrip,text/plain">
+        <label class="action-button secondary srt-picker">Choose SRT file
+          <input id="srt-file" type="file" accept=".srt,.txt,application/x-subrip,text/plain">
+        </label>
         <span id="srt-file-name" class="hint">Choose a local .srt subtitle file</span>
       </div>
       <p id="imported-caption-status" class="status-line">No subtitle file loaded.</p>
