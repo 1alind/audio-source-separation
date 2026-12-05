@@ -212,15 +212,17 @@ function drawRanges(){
    const times=document.createElement("div");times.className="part-time-edit";
    const startInput=document.createElement("input");startInput.type="text";startInput.inputMode="decimal";startInput.setAttribute("aria-label","Part "+(i+1)+" start time");startInput.value=fmt(r.start);
    const endInput=document.createElement("input");endInput.type="text";endInput.inputMode="decimal";endInput.setAttribute("aria-label","Part "+(i+1)+" end time");endInput.value=fmt(r.end);
-   const updateTime=()=>{
+   const updateTime=(strict=false)=>{
     const start=parseTime(startInput.value),end=parseTime(endInput.value);
     if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||(audio&&end>audio.duration)){
-     startInput.value=fmt(r.start);endInput.value=fmt(r.end);status("Invalid part timing. Use MM:SS or seconds, within the audio duration.");return;
+     if(strict){startInput.value=fmt(r.start);endInput.value=fmt(r.end);status("Invalid part timing. Use MM:SS or seconds, within the audio duration.");}
+     return;
     }
     r.start=start;r.end=end;syncPartBoundaries();drawWave();label.textContent="Part "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
     queueSrtSave();status("Updated part "+(i+1)+" timing.");
    };
-   startInput.addEventListener("change",updateTime);endInput.addEventListener("change",updateTime);
+   startInput.addEventListener("input",()=>updateTime(false));endInput.addEventListener("input",()=>updateTime(false));
+   startInput.addEventListener("change",()=>updateTime(true));endInput.addEventListener("change",()=>updateTime(true));
    times.append(startInput,endInput);details.append(label,times);
    const caption=document.createElement("textarea");caption.className="part-caption-edit";caption.rows=2;caption.value=r.text||"";caption.setAttribute("aria-label","Part "+(i+1)+" subtitle text");
    caption.addEventListener("input",()=>{r.text=caption.value;syncCaptionText();queueSrtSave()});
