@@ -524,6 +524,7 @@ $("upload-complete-tts-hf").addEventListener("click",async()=>{
  if(repoParts.length!==2||repoParts.some(x=>!x.trim())){status("Repository ID must look like username/dataset-name.");return}
  if($("hf-type").value!=="dataset"){status("Choose Dataset as the repository type.");return}
  if(!audio||!file||!matchedRanges?.length){status("Load audio, import SRT, and split the audio before uploading.");return}
+ await saveHfSettings();
  busy=true;
  const btn=$("upload-complete-tts-hf"),normalBtn=$("upload-hf");
  btn.disabled=true;normalBtn.disabled=true;
@@ -558,6 +559,7 @@ $("upload-complete-tts-hf").addEventListener("click",async()=>{
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!(matchedRanges?matchedRanges.length:splitPoints.length)){status("No split parts have been added.");return}
+ await saveHfSettings();
  busy=true;const btn=$("upload-hf");btn.disabled=true;$("upload-progress").classList.remove("hidden");$("upload-fill").style.width="0%";
  try{
   const all=outputs(),selected=[];if(wantFull)selected.push(all[0]);if(wantParts)selected.push(...all.slice(1));const prefix=folder?folder+"/":"";
