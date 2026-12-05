@@ -93,7 +93,7 @@ async function loadTranscriber(){
 }
 
 async function transcribeSamples(samples){
- const recognizer=new transcriber.KaldiRecognizer();
+ const recognizer=new transcriber.KaldiRecognizer(16000);
  const context=new AudioContext();
  const buffer=context.createBuffer(1,samples.length,16000);
  buffer.copyToChannel(samples,0);
