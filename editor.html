@@ -14,9 +14,7 @@
   <div class="editor-nav"><a href="./">Separator</a><a href="./diagnostics.html">Diagnostics</a></div>
 </header>
 <main class="editor-shell">
-  <div class="eyebrow"><span class="eyebrow-line"></span> AUDIO WORKSPACE</div>
-  <h1>Cut, mute,<br><span>shape your audio.</span></h1>
-  <p class="editor-intro">Select exact regions on the waveform, silence unwanted moments, split the track into your own parts, then export or send them to Hugging Face.</p>
+  <h1>Audio <span>editor.</span></h1>
 
   <section class="editor-panel">
     <div class="editor-upload" id="drop-zone">
@@ -25,10 +23,10 @@
     </div>
     <div class="file-summary hidden" id="file-summary"><strong id="file-name"></strong><span id="file-meta"></span><button id="clear-file" class="small-button" type="button">Remove</button></div>
 
-    <div class="wave-head"><div><span class="section-label">WAVEFORM</span><span class="hint">Drag across the waveform to select a region</span></div><span class="time-readout" id="selection-time">No selection</span></div>
+    <div class="wave-head"><div><span class="section-label">WAVEFORM</span></div><span class="time-readout" id="selection-time">No selection</span></div>
     <div class="wave-wrap"><canvas id="waveform" aria-label="Audio waveform. Drag to select a time range."></canvas></div>
     <audio id="player" controls preload="metadata"></audio>
-    <div class="manual-mute"><span class="section-label">MUTE BY TIME</span><div class="time-inputs"><label>Start<input id="mute-start" type="text" inputmode="decimal" placeholder="00:12.5"></label><label>End<input id="mute-end" type="text" inputmode="decimal" placeholder="00:18"></label><button id="mute-manual" class="action-button" type="button" disabled>Mute time range</button></div><span class="hint">Use seconds (12.5) or MM:SS (00:12.5).</span></div>
+    <div class="manual-mute"><span class="section-label">MUTE BY TIME</span><div class="time-inputs"><label>Start<input id="mute-start" type="text" inputmode="decimal" placeholder="00:12.5"></label><label>End<input id="mute-end" type="text" inputmode="decimal" placeholder="00:18"></label><button id="mute-manual" class="action-button" type="button" disabled>Mute time range</button></div></div>
     <div class="selection-actions">
       <button id="mute-selection" class="action-button" type="button" disabled>Mute selection</button>
       <button id="add-part" class="action-button secondary" type="button" disabled>Add selection as split part</button>
@@ -36,12 +34,12 @@
     </div>
     <div class="edit-columns">
       <div class="edit-list">
-        <div class="list-heading"><div><span class="section-label">MUTED REGIONS</span><span class="hint">Silenced in every export</span></div><span class="count" id="mute-count">0</span></div>
+        <div class="list-heading"><div><span class="section-label">MUTED REGIONS</span></div><span class="count" id="mute-count">0</span></div>
         <div id="mute-list" class="range-list"><p class="empty-state">No muted regions yet.</p></div>
       </div>
       <div class="edit-list">
-        <div class="list-heading"><div><span class="section-label">SPLIT PARTS</span><span class="hint">Click the waveform to add cut points</span></div><span class="count" id="part-count">0</span></div>
-        <div id="part-list" class="range-list"><p class="empty-state">Click anywhere on the waveform to add a cut point.</p></div>
+        <div class="list-heading"><div><span class="section-label">SPLIT PARTS</span></div><span class="count" id="part-count">0</span></div>
+        <div id="part-list" class="range-list"><p class="empty-state">No split parts.</p></div>
       </div>
     </div>
     <div class="export-row">
@@ -50,23 +48,20 @@
     </div>
     <p id="editor-status" class="status-line">Choose an audio file to begin.</p>
     <div class="transcribe-panel">
-      <div class="section-label">IMPORT SUBTITLES</div>
-      <h2>Load an existing SRT file.</h2>
-      <p class="hint">Upload one or multiple SRT files. Audio is downloaded automatically from the Haitham Hugging Face dataset and paired by filename.</p>
+      <div class="section-label">SUBTITLES</div>
       <div class="srt-upload-controls">
         <label class="action-button secondary srt-picker">Choose SRT file
           <input id="srt-file" type="file" accept=".srt" multiple>
         </label>
-        <span id="srt-file-name" class="hint">Choose a local .srt subtitle file</span>
+        <span id="srt-file-name" class="hint">No SRT selected</span>
       </div>
       <p id="imported-caption-status" class="status-line">No subtitle file loaded.</p>
       <div class="transcript-item"><strong>IMPORTED SUBTITLES</strong><p id="imported-captions">No captions loaded yet.</p></div>
       <div class="browser-library">
-        <div class="section-label">BROWSER FILE LIBRARY</div>
-        <p class="hint">MP3 files are synced from <a href="https://huggingface.co/datasets/nobies/haitham-voice-dataset/tree/main/original_audio" target="_blank" rel="noopener">Haitham Voice Dataset</a>. Add only your SRT files below.</p>
-        <button id="download-hf-audio" class="primary-button" type="button">Download / sync MP3 files from Hugging Face</button>
-        <p id="hf-audio-download-status" class="status-line">Audio sync starts automatically when this library is empty.</p>
-        <div id="browser-file-library" class="range-list">Loading saved files…</div>
+        <div class="section-label">AUDIO LIBRARY</div>
+        <button id="download-hf-audio" class="action-button secondary" type="button">Sync audio</button>
+        <p id="hf-audio-download-status" class="status-line">Syncing…</p>
+        <div id="browser-file-library" class="range-list">Loading…</div>
       </div>
       <div class="transcribe-actions">
         <button id="split-to-captions" class="primary-button" type="button" disabled>Split audio to match subtitles</button>
@@ -78,9 +73,7 @@
   </section>
 
   <section class="editor-panel hf-panel">
-    <div class="section-label">HUGGING FACE UPLOAD</div>
-    <h2>Send your exports to the Hub.</h2>
-    <p class="hint hf-description">Upload the edited audio, split parts, and complete TTS training package to your Hugging Face Dataset repository.</p>
+    <div class="section-label">HUGGING FACE</div>
     <div class="hf-grid">
       <label>Speaker ID<input id="speaker-id" type="text" value="speaker_01" placeholder="speaker_01"></label>
       <label>Access token<input id="hf-token" type="password" autocomplete="off" placeholder="hf_••••••••••••••••" spellcheck="false"></label>
@@ -95,11 +88,11 @@
     <button id="upload-hf" class="primary-button" type="button" disabled>Upload selected exports to Hugging Face</button>
     <button id="upload-complete-tts-hf" class="primary-button" type="button" disabled>Upload everything to Hugging Face Dataset</button>
     <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
-    <p class="security-note">🔒 Hugging Face settings, including your token, are saved in this browser’s IndexedDB and restored on this device. The token is not encrypted by this app. It is sent only to Hugging Face during upload. Do not use this on a shared device.</p>
+    <p class="security-note">Token is saved in this browser. Avoid shared devices.</p>
   </section>
 </main>
 
-<footer><span>STEMLAB</span><span>Local audio editing · No audio server</span></footer>
-<script type="module" src="./editor.js?v=31"></script>
+<footer><span>STEMLAB</span></footer>
+<script type="module" src="./editor.js?v=32"></script>
 </body>
 </html>
