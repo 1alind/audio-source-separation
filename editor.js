@@ -73,7 +73,7 @@ async function cleanupLegacyASRCache(){
   if(!names.includes("transformers-cache"))return;
   const cache=await caches.open("transformers-cache");
   const keys=await cache.keys();
-  const oldModels=keys.filter(r=>/whisper-tiny|moonshine-tiny/i.test(r.url));
+  const oldModels=keys.filter(r=>/whisper-tiny|moonshine-tiny|onnxruntime-web/i.test(r.url));
   await Promise.all(oldModels.map(r=>cache.delete(r)));
  }catch(e){console.warn("Legacy ASR cache cleanup skipped:",e)}
 }
