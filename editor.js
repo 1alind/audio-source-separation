@@ -70,12 +70,12 @@ async function restoreLastSrt(){
   if(saved?.blob instanceof Blob){
    const source=await saved.blob.text();
    importedCueRanges=parseSrt(source);
-   importedCaptions=importedCueRanges.map(x=>"["+fmt(x.start)+"] "+x.text).join("\\n");
+   syncCaptionText();
    $("imported-captions").textContent=importedCaptions;
    $("imported-caption-status").textContent="Restored saved SRT · "+importedCueRanges.length+" cues";
    $("srt-file-name").textContent=saved.name||"Saved subtitle file";
    $("split-to-captions").disabled=!audio;
-   $("export-captions").disabled=false;
+   $("export-captions").disabled=false;$("export-srt").disabled=false;$("export-srt").disabled=false;
    drawRanges();drawWave();
    status("Restored your SRT subtitles from this browser.");
   }
@@ -143,6 +143,37 @@ function drawWave(){
  if(selection){ctx.fillStyle="#d5ff9b35";ctx.fillRect(selection.start/audio.duration*w,0,(selection.end-selection.start)/audio.duration*w,h);ctx.strokeStyle="#d5ff9b";ctx.lineWidth=2;ctx.strokeRect(selection.start/audio.duration*w,1,(selection.end-selection.start)/audio.duration*w,h-2)}
 }
 function updateSelection(){const has=!!selection;$("selection-time").textContent=has?fmt(selection.start)+" → "+fmt(selection.end)+" ("+fmt(selection.end-selection.start)+")":"No selection";$("mute-selection").disabled=!has;$("add-part").disabled=!has;$("clear-selection").disabled=!has;drawWave()}
+let srtSaveTimer=null;
+function syncPartBoundaries(){
+ if(!matchedRanges)return;
+ splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&audio&&t<audio.duration))].sort((a,b)=>a-b);
+ $("part-count").textContent=matchedRanges.length;
+ $("export-parts").disabled=!matchedRanges.length;
+}
+function syncCaptionText(){
+ importedCaptions=importedCueRanges.map(x=>"["+fmt(x.start)+"] "+x.text).join("\n");
+ $("imported-captions").textContent=importedCaptions||"No captions loaded.";
+}
+function srtTimestamp(seconds){
+ const ms=Math.max(0,Math.round(seconds*1000));
+ const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),mill=ms%1000;
+ return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+","+String(mill).padStart(3,"0");
+}
+function serializeSrt(cues){
+ return cues.map((x,i)=>(i+1)+"\n"+srtTimestamp(x.start)+" --> "+srtTimestamp(x.end)+"\n"+(x.text||"").trim()).join("\n\n")+"\n";
+}
+function queueSrtSave(){
+ if(srtSaveTimer)clearTimeout(srtSaveTimer);
+ srtSaveTimer=setTimeout(async()=>{
+  try{
+   if(!importedCueRanges.length)return;
+   const blob=new Blob([serializeSrt(importedCueRanges)],{type:"text/plain;charset=utf-8"});
+   const name=($("srt-file-name").textContent||"captions.srt").replace(/^Saved subtitle file$/,"captions.srt");
+   await saveLastSrt(new File([blob],name.endsWith(".srt")?name:"edited-captions.srt",{type:"text/plain;charset=utf-8"}));
+   $("imported-caption-status").textContent="Edited SRT saved in this browser · "+importedCueRanges.length+" cues";
+  }catch(e){$("imported-caption-status").textContent="Could not save SRT edits: "+(e.message||e)}
+ },350);
+}
 function drawRanges(){
  $("mute-count").textContent=muted.length;
  $("part-count").textContent=matchedRanges?matchedRanges.length:splitPoints.length;
@@ -177,12 +208,23 @@ function drawRanges(){
   matchedRanges.forEach((r,i)=>{
    const row=document.createElement("div");row.className="range-item";
    const details=document.createElement("div");details.className="part-details";
-   const label=document.createElement("span");label.className="part-time";label.textContent="Part "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
-   details.append(label);
-   if(r.text){
-    const caption=document.createElement("p");caption.className="part-caption";caption.textContent=r.text;
-    details.append(caption);
-   }
+   const label=document.createElement("span");label.className="part-time";label.textContent="Part "+(i+1);
+   const times=document.createElement("div");times.className="part-time-edit";
+   const startInput=document.createElement("input");startInput.type="text";startInput.inputMode="decimal";startInput.setAttribute("aria-label","Part "+(i+1)+" start time");startInput.value=fmt(r.start);
+   const endInput=document.createElement("input");endInput.type="text";endInput.inputMode="decimal";endInput.setAttribute("aria-label","Part "+(i+1)+" end time");endInput.value=fmt(r.end);
+   const updateTime=()=>{
+    const start=parseTime(startInput.value),end=parseTime(endInput.value);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||(audio&&end>audio.duration)){
+     startInput.value=fmt(r.start);endInput.value=fmt(r.end);status("Invalid part timing. Use MM:SS or seconds, within the audio duration.");return;
+    }
+    r.start=start;r.end=end;syncPartBoundaries();drawWave();label.textContent="Part "+(i+1)+" · "+fmt(r.start)+" – "+fmt(r.end);
+    queueSrtSave();status("Updated part "+(i+1)+" timing.");
+   };
+   startInput.addEventListener("change",updateTime);endInput.addEventListener("change",updateTime);
+   times.append(startInput,endInput);details.append(label,times);
+   const caption=document.createElement("textarea");caption.className="part-caption-edit";caption.rows=2;caption.value=r.text||"";caption.setAttribute("aria-label","Part "+(i+1)+" subtitle text");
+   caption.addEventListener("input",()=>{r.text=caption.value;syncCaptionText();queueSrtSave()});
+   details.append(caption);
    const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";
    listen.addEventListener("click",()=>playPart(r.start,r.end));
    const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove segment";
@@ -195,8 +237,8 @@ function drawRanges(){
   });
  }else render("part-list",splitPoints,"cut");
 }
-function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
-async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
+function reset(){matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(save){try{await saveLastAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;$("export-srt").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
 function finishDrag(e){if(dragStart===null)return;const wasClick=Math.abs((e?.clientX??dragX)-dragX)<6,point=dragStart;dragStart=null;dragX=null;if(wasClick&&audio){matchedRanges=null;selection=null;const minGap=.05;if(point>minGap&&point<audio.duration-minGap&&!splitPoints.some(t=>Math.abs(t-point)<minGap)){splitPoints.push(point);splitPoints.sort((a,b)=>a-b);$("export-parts").disabled=false;status("Cut point added at "+fmt(point)+". Click again to add more.")}else status("A cut point already exists there or the point is too close to an edge.");drawRanges()}else if(selection&&selection.end-selection.start<.04){selection=null}updateSelection()}
@@ -235,13 +277,13 @@ $("srt-file").addEventListener("change",async()=>{
   const source=await f.text();
   importedCueRanges=parseSrt(source);
   await saveLastSrt(f).catch(e=>{throw Error("SRT parsed but could not be saved in this browser: "+e.message)});
-  importedCaptions=importedCueRanges.map(x=>"["+fmt(x.start)+"] "+x.text).join("\n");
+  syncCaptionText();
   matchedRanges=null;splitPoints=[];
   $("imported-captions").textContent=importedCaptions;
   $("imported-caption-status").textContent="SRT loaded · "+importedCueRanges.length+" cues · "+f.name;
   $("srt-file-name").textContent=f.name;
   $("split-to-captions").disabled=!audio;
-  $("export-captions").disabled=false;
+  $("export-captions").disabled=false;$("export-srt").disabled=false;$("export-srt").disabled=false;
   $("export-parts").disabled=true;
   drawRanges();drawWave();
  }catch(e){
@@ -249,18 +291,25 @@ $("srt-file").addEventListener("change",async()=>{
   $("imported-caption-status").textContent="Could not read SRT: "+(e.message||e);
   $("imported-captions").textContent="No captions loaded.";
   $("srt-file-name").textContent="Choose a local .srt subtitle file";
-  $("split-to-captions").disabled=true;$("export-captions").disabled=true;
+  $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;
  }
 });
 $("split-to-captions").addEventListener("click",()=>{
  if(!audio||!importedCueRanges.length)return;
  const valid=importedCueRanges.filter(r=>r.start>=0&&r.end<=audio.duration&&r.end>r.start);
  if(!valid.length){status("No subtitle timestamps fit within this audio file.");return}
- matchedRanges=valid.map((r,i)=>({...r,key:"caption-"+(i+1)}));
+ matchedRanges=valid;
+ matchedRanges.forEach((r,i)=>{r.key="caption-"+(i+1)});
  splitPoints=[...new Set(matchedRanges.flatMap(r=>[r.start,r.end]).filter(t=>t>0&&t<audio.duration))].sort((a,b)=>a-b);
  selection=null;drawRanges();updateSelection();$("export-parts").disabled=false;
  status("Created "+matchedRanges.length+" audio parts using the SRT cue timestamps.");
  if(valid.length!==importedCueRanges.length)status("Created "+valid.length+" parts. "+(importedCueRanges.length-valid.length)+" subtitle cues were outside the audio duration.");
+});
+$("export-srt").addEventListener("click",()=>{
+ if(!importedCueRanges.length)return;
+ const name=($("srt-file-name").textContent||"captions.srt").replace(/^Saved subtitle file$/,"captions.srt").replace(/\.srt$/i,"")+"_edited.srt";
+ download({name,blob:new Blob([serializeSrt(importedCueRanges)],{type:"text/plain;charset=utf-8"})});
+ status("Edited SRT exported.");
 });
 $("export-captions").addEventListener("click",()=>{
  if(!importedCaptions)return;
