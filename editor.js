@@ -33,7 +33,7 @@ async function getLastAudio(){
 }
 const SAVED_SRT_KEY="last-srt";
 let activeAudioStem="";
-const fileStem=name=>String(name||"").split(/[\\/]/).pop().replace(/\\.[^.]*$/,"").trim().toLowerCase();
+const fileStem=name=>String(name||"").split(/[\\/]/).pop().replace(/\.[^.]*$/,"").trim().toLowerCase();
 async function storeRecord(store,key,value,remove=false){
  const db=await audioDb();
  try{await new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite"),os=tx.objectStore(store);remove?os.delete(key):os.put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Browser storage operation failed"))})}
@@ -322,8 +322,8 @@ $("library-files").addEventListener("change",async e=>{
  let audioCount=0,srtCount=0,errors=[];
  for(const f of selected){
   try{
-   if(/\\.srt$/i.test(f.name)){await saveLibrarySrt(f);srtCount++}
-   else if(f.type.startsWith("audio/")||/\\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(f.name)){await saveLibraryAudio(f);audioCount++}
+   if(/\.srt$/i.test(f.name)){await saveLibrarySrt(f);srtCount++}
+   else if(f.type.startsWith("audio/")||/\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(f.name)){await saveLibraryAudio(f);audioCount++}
    else errors.push(f.name+": unsupported file type");
   }catch(err){errors.push(f.name+": "+(err.message||err))}
  }
