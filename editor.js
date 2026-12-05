@@ -181,23 +181,23 @@ async function fetchYoutubeCaptions(){
 $("get-youtube-captions").addEventListener("click",fetchYoutubeCaptions);
 $("youtube-url").addEventListener("keydown",e=>{if(e.key==="Enter")fetchYoutubeCaptions()});
 function parseSrt(source){
- const normalized=source.replace(/^\\uFEFF/,"").replace(/\\r/g,"").trim();
+ const normalized=source.replace(/^\uFEFF/,"").replace(/\r/g,"").trim();
  if(!normalized)throw Error("The SRT file is empty.");
- const blocks=normalized.split(/\\n\\s*\\n/);
+ const blocks=normalized.split(/\n\s*\n/);
  const entries=[];
  for(const block of blocks){
-  const lines=block.split("\\n").map(x=>x.trim()).filter(Boolean);
-  const timeIndex=lines.findIndex(x=>/^(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}\\s+-->\\s+(?:(?:\\d{1,2}:)?\\d{2}:\\d{2})[,.]\\d{3}/.test(x));
+  const lines=block.split("\n").map(x=>x.trim()).filter(Boolean);
+  const timeIndex=lines.findIndex(x=>/^(?:(?:\d{1,2}:)?\d{2}:\d{2})[,.]\d{3}\s+-->\s+(?:(?:\d{1,2}:)?\d{2}:\d{2})[,.]\d{3}/.test(x));
   if(timeIndex<0)continue;
-  const match=lines[timeIndex].match(/^((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})\\s+-->\\s+((?:\\d{1,2}:)?\\d{2}:\\d{2})[,.](\\d{3})/);
+  const match=lines[timeIndex].match(/^((?:\d{1,2}:)?\d{2}:\d{2})[,.](\d{3})\s+-->\s+((?:\d{1,2}:)?\d{2}:\d{2})[,.](\d{3})/);
   if(!match)continue;
   const toSeconds=(clock,ms)=>clock.split(":").reduce((n,v)=>n*60+Number(v),0)+Number(ms)/1000;
   const start=toSeconds(match[1],match[2]);
-  const text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").replace(/\\{\\\\an\\d+\\}/g,"").trim();
+  const text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").replace(/\{\\an\d+\}/g,"").trim();
   if(text)entries.push({start,text});
  }
  if(!entries.length)throw Error("No valid SRT subtitle cues were found.");
- return entries.sort((a,b)=>a.start-b.start).map(x=>"["+fmt(x.start)+"] "+x.text).join("\\n");
+ return entries.sort((a,b)=>a.start-b.start).map(x=>"["+fmt(x.start)+"] "+x.text).join("\n");
 }
 $("srt-file").addEventListener("change",async()=>{
  const input=$("srt-file"),f=input.files?.[0];
@@ -206,7 +206,7 @@ $("srt-file").addEventListener("change",async()=>{
   const text=await f.text();
   youtubeTranscript=parseSrt(text);
   $("youtube-transcript").textContent=youtubeTranscript;
-  $("youtube-caption-status").textContent="SRT loaded · "+youtubeTranscript.split(/\\s+/).filter(Boolean).length+" words · "+f.name;
+  $("youtube-caption-status").textContent="SRT loaded · "+youtubeTranscript.split(/\s+/).filter(Boolean).length+" words · "+f.name;
   $("srt-file-name").textContent=f.name;
   $("export-transcripts").disabled=false;
  }catch(e){
@@ -354,7 +354,7 @@ $("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;
 $("transcribe-full").addEventListener("click",async()=>{if(asrBusy||!audio)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();await transcribeWholeFile()}catch(e){asrStatus("Full-file transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrStatus("Vosk unloaded. Memory released.");asrBusy=false;renderTranscripts()}});
 $("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{await cleanupLegacyASRCache();const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{await unloadTranscriber();$("load-asr").textContent="Load Vosk English";asrBusy=false;renderTranscripts()}});
 window.addEventListener("pagehide",()=>{if(transcriber){try{transcriber.terminate()}catch{}transcriber=null}});
-$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
+$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\n"+t)}if(wholeTranscript)lines.unshift("FULL AUDIO TRANSCRIPT\n"+wholeTranscript);if(youtubeTranscript)lines.unshift("IMPORTED CAPTIONS / SRT\n"+youtubeTranscript);if(!lines.length)return;download({name:(file?.name.replace(/\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
