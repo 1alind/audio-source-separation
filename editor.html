@@ -50,7 +50,16 @@
     </div>
     <p id="editor-status" class="status-line">Choose an audio file to begin.</p>
     <div class="transcribe-panel">
-      <div class="section-label">LOCAL AI TRANSCRIPTION</div>
+      <div class="section-label">YOUTUBE CAPTIONS</div>
+      <h2>Get the video's existing captions.</h2>
+      <p class="hint">Paste a public YouTube link. StemLab checks the free Transcript Registry. This does not download the video's audio.</p>
+      <div class="youtube-caption-controls">
+        <input id="youtube-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube video URL">
+        <button id="get-youtube-captions" class="action-button secondary" type="button">Get captions</button>
+      </div>
+      <p id="youtube-caption-status" class="status-line">No YouTube video checked yet.</p>
+      <div class="transcript-item"><strong>YOUTUBE CAPTIONS</strong><p id="youtube-transcript">No captions loaded yet.</p></div>
+      <div class="section-label" style="margin-top:22px">LOCAL AI TRANSCRIPTION</div>
       <h2>Turn speech into text.</h2>
       <p class="hint">Vosk English runs inside your browser. The model downloads once and is cached by the browser. Audio is not uploaded.</p>
       <div class="transcribe-actions">
