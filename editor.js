@@ -2,10 +2,27 @@ import { uploadFilesWithProgress } from "https://esm.sh/@huggingface/hub";
 "use strict";
 const $=id=>document.getElementById(id);
 const fileInput=$("audio-file"),canvas=$("waveform"),ctx=canvas.getContext("2d"),player=$("player");
-let file=null,audio=null,objectUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false;
+let file=null,audio=null,objectUrl=null,previewUrl=null,selection=null,dragStart=null,dragX=null,muted=[],splitPoints=[],busy=false,transcriber=null,asrBusy=false,transcripts=new Map();
 const fmt=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,"0");return m+":"+s};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function status(t){$("editor-status").textContent=t}
+function asrStatus(t){$("asr-status").textContent=t}
+function partRanges(){const cuts=[0,...splitPoints,audio.duration];return cuts.slice(0,-1).map((start,i)=>({start,end:cuts[i+1],key:start.toFixed(3)+"-"+cuts[i+1].toFixed(3)}))}
+function playPart(start,end){
+ if(!audio||!objectUrl)return;
+ if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}
+ player.pause();
+ try{const blob=wavBlob(start,end);previewUrl=URL.createObjectURL(blob);player.src=previewUrl;player.currentTime=0;player.play().catch(e=>status("Could not play preview: "+e.message));player.onended=()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;player.onended=null;player.src=objectUrl;player.load()};status("Playing part "+fmt(start)+" to "+fmt(end)+".")}
+ catch(e){status("Preview failed: "+e.message)}
+}
+function renderTranscripts(){
+ const box=$("transcript-list");box.replaceChildren();
+ const ranges=audio?partRanges():[];
+ if(!ranges.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Add cut points to create parts for transcription.";box.append(p)}
+ for(const r of ranges){const item=document.createElement("div");item.className="transcript-item";const head=document.createElement("strong");head.textContent=fmt(r.start)+" – "+fmt(r.end);const body=document.createElement("p");body.textContent=transcripts.get(r.key)||"Not transcribed yet.";item.append(head,body);box.append(item)}
+ $("export-transcripts").disabled=!transcripts.size;
+ $("transcribe-all").disabled=!audio||!splitPoints.length||asrBusy;
+}
 function resizeCanvas(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(r.width*d));canvas.height=Math.max(1,Math.floor(r.height*d));drawWave()}
 function xTime(x){return clamp(x/canvas.getBoundingClientRect().width,0,1)*audio.duration}
 function drawWave(){
@@ -23,11 +40,11 @@ function updateSelection(){const has=!!selection;$("selection-time").textContent
 function drawRanges(){
  $("mute-count").textContent=muted.length;$("part-count").textContent=splitPoints.length;
  const render=(id,arr,kind)=>{const box=$(id);box.replaceChildren();if(!arr.length){const p=document.createElement("p");p.className="empty-state";p.textContent=kind==="mute"?"No muted regions yet.":"Click the waveform to add a cut point.";box.append(p);return}
- arr.forEach((r,i)=>{const row=document.createElement("div");row.className="range-item";const label=document.createElement("span");label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";del.addEventListener("click",()=>{arr.splice(i,1);drawRanges();drawWave();if(kind==="cut")$("export-parts").disabled=!splitPoints.length});row.append(label,del);box.append(row)})};
- render("mute-list",muted,"mute");render("part-list",splitPoints,"cut")
+ arr.forEach((r,i)=>{const row=document.createElement("div");row.className="range-item";const label=document.createElement("span");label.textContent=kind==="mute"?"Mute "+fmt(r.start)+" – "+fmt(r.end):"Cut "+(i+1)+" at "+fmt(r);if(kind==="cut"){const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.title="Listen to this split part";listen.addEventListener("click",()=>{const ranges=partRanges();const part=ranges[i];if(part)playPart(part.start,part.end)});row.append(label,listen)}else row.append(label);const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Remove";del.addEventListener("click",()=>{arr.splice(i,1);drawRanges();drawWave();if(kind==="cut")$("export-parts").disabled=!splitPoints.length});row.append(del);box.append(row)})};
+ render("mute-list",muted,"mute");render("part-list",splitPoints,"cut");renderTranscripts()
 }
-function reset(){if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
-async function load(f){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];selection=null;$("export-parts").disabled=true;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
+function reset(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;transcripts.clear();file=null;audio=null;selection=null;muted=[];splitPoints=[];fileInput.value="";player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+async function load(f){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];selection=null;transcripts.clear();$("export-parts").disabled=true;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
 function finishDrag(e){if(dragStart===null)return;const wasClick=Math.abs((e?.clientX??dragX)-dragX)<6,point=dragStart;dragStart=null;dragX=null;if(wasClick&&audio){selection=null;const minGap=.05;if(point>minGap&&point<audio.duration-minGap&&!splitPoints.some(t=>Math.abs(t-point)<minGap)){splitPoints.push(point);splitPoints.sort((a,b)=>a-b);$("export-parts").disabled=false;status("Cut point added at "+fmt(point)+". Click again to add more.")}else status("A cut point already exists there or the point is too close to an edge.");drawRanges()}else if(selection&&selection.end-selection.start<.04){selection=null}updateSelection()}
@@ -48,6 +65,41 @@ function outputs(){if(!audio||!file)throw Error("Load an audio file first.");con
 function download(item){const u=URL.createObjectURL(item.blob),a=document.createElement("a");a.href=u;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);status("Edited WAV exported.")}catch(e){status(e.message)}});
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add at least one split part first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
+async function loadTranscriber(){
+ if(transcriber)return transcriber;
+ asrStatus("Downloading Whisper model and runtime. First load may take a while…");
+ const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
+ env.useBrowserCache=true;
+ const model="onnx-community/whisper-tiny";
+ try{
+  transcriber=await pipeline("automatic-speech-recognition",model,{device:"webgpu",dtype:"q8",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%");else if(p.status==="done")asrStatus("Model files ready. Preparing Whisper…")}});
+ }catch(webgpuError){
+  asrStatus("WebGPU unavailable. Loading the CPU/WASM version…");
+  transcriber=await pipeline("automatic-speech-recognition",model,{device:"wasm",dtype:"q8",progress_callback:p=>{if(p.status==="progress")asrStatus("Downloading "+(p.file||"model")+" · "+Math.round(p.progress||0)+"%")}});
+ }
+ asrStatus("Whisper is ready. Model files are cached in this browser.");
+ return transcriber;
+}
+function audioForASR(start,end){
+ const targetRate=16000,srcRate=audio.sampleRate,from=Math.floor(start*srcRate),count=Math.max(1,Math.floor((end-start)*targetRate)),channels=Array.from({length:audio.numberOfChannels},(_,c)=>audio.getChannelData(c)),out=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  const pos=from+i*srcRate/targetRate,idx=Math.floor(pos),frac=pos-idx;let sum=0;
+  for(const ch of channels){const a=ch[Math.min(idx,audio.length-1)]||0,b=ch[Math.min(idx+1,audio.length-1)]||0;sum+=(a+(b-a)*frac)/channels.length}
+  const time=start+i/targetRate;let silent=false;for(const m of muted){if(time>=m.start&&time<m.end){silent=true;break}}
+  out[i]=silent?0:sum;
+ }
+ return out;
+}
+async function transcribeRange(r){
+ const pipe=await loadTranscriber();asrStatus("Transcribing "+fmt(r.start)+" – "+fmt(r.end)+"…");
+ const samples=audioForASR(r.start,r.end);
+ const result=await pipe(samples,{sampling_rate:16000,chunk_length_s:30,stride_length_s:5});
+ transcripts.set(r.key,(result.text||"").trim()||"[No speech detected]");
+ renderTranscripts();
+}
+$("load-asr").addEventListener("click",async()=>{if(asrBusy)return;asrBusy=true;$("load-asr").disabled=true;try{await loadTranscriber()}catch(e){asrStatus("Model load failed: "+(e.message||e))}finally{asrBusy=false;$("load-asr").disabled=false;renderTranscripts()}});
+$("transcribe-all").addEventListener("click",async()=>{if(asrBusy||!audio||!splitPoints.length)return;asrBusy=true;renderTranscripts();try{const ranges=partRanges();for(let i=0;i<ranges.length;i++){asrStatus("Part "+(i+1)+" of "+ranges.length+" · "+fmt(ranges[i].start)+" – "+fmt(ranges[i].end));await transcribeRange(ranges[i])}asrStatus("Finished transcribing "+ranges.length+" split parts.")}catch(e){asrStatus("Transcription failed: "+(e.message||e))}finally{asrBusy=false;renderTranscripts()}});
+$("export-transcripts").addEventListener("click",()=>{const lines=[];for(const r of partRanges()){const t=transcripts.get(r.key);if(t)lines.push("["+fmt(r.start)+" - "+fmt(r.end)+"]\\n"+t)}if(!lines.length)return;download({name:(file?.name.replace(/\\.[^.]+$/,"")||"audio")+"_transcript.txt",blob:new Blob([lines.join("\\n\\n")],{type:"text/plain;charset=utf-8"})})});
 $("upload-hf").addEventListener("click",async()=>{
  if(busy)return;const token=$("hf-token").value.trim(),repoName=$("hf-repo").value.trim(),type=$("hf-type").value,folder=$("hf-folder").value.trim().replace(/^\/+|\/+$/g,""),wantFull=$("upload-full").checked,wantParts=$("upload-parts").checked;
  if(!token||!repoName){status("Enter your Hugging Face token and repository ID.");return}if(!/^[^/\s]+\/[^/\s]+$/.test(repoName)){status("Repository ID must look like username/repository-name.");return}if(!wantFull&&!wantParts){status("Choose at least one export type.");return}if(wantParts&&!splitPoints.length){status("No split parts have been added.");return}
@@ -64,4 +116,4 @@ $("upload-hf").addEventListener("click",async()=>{
  }catch(e){$("upload-detail").textContent="Upload failed: "+(e.message||e);status("Hugging Face upload failed. Check token permissions, repository ID, and connection.")}
  finally{busy=false;btn.disabled=false}
 });
-$("mute-manual").disabled=true;drawWave();drawRanges();updateSelection();
+$("mute-manual").disabled=true;drawWave();drawRanges();updateSelection();renderTranscripts();
