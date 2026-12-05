@@ -18,7 +18,8 @@ function playPart(start,end){
 function renderTranscripts(){
  const box=$("transcript-list");box.replaceChildren();
  const ranges=audio?partRanges():[];
- $("full-transcript").textContent=wholeTranscript||"Not transcribed yet.";\n $("transcribe-full").disabled=!audio||asrBusy;
+ $("full-transcript").textContent=wholeTranscript||"Not transcribed yet.";
+ $("transcribe-full").disabled=!audio||asrBusy;
  if(!ranges.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Add cut points to create parts for transcription.";box.append(p)}
  for(const r of ranges){const item=document.createElement("div");item.className="transcript-item";const head=document.createElement("strong");head.textContent=fmt(r.start)+" – "+fmt(r.end);const body=document.createElement("p");body.textContent=transcripts.get(r.key)||"Not transcribed yet.";item.append(head,body);box.append(item)}
  $("export-transcripts").disabled=!transcripts.size&&!wholeTranscript;
