@@ -107,8 +107,9 @@ async function downloadHaithamAudioLibrary(){
    status("Saving Hugging Face "+(kind==="audio"?"MP3":"SRT")+" "+done+"/"+pending.length+"…");
   }
   await renderFileLibrary();
-  const savedAudio=pending.filter(x=>x.kind==="audio").length-failed.filter(x=>/\.mp3$/i.test(x)).length;
-  const savedSrt=pending.filter(x=>x.kind==="srt").length-failed.filter(x=>/\.srt:/i.test(x)).length;
+  const failedPaths=new Set(failed.map(x=>x.split(": ")[0]));
+  const savedAudio=pending.filter(x=>x.kind==="audio"&&!failedPaths.has(x.path)).length;
+  const savedSrt=pending.filter(x=>x.kind==="srt"&&!failedPaths.has(x.path)).length;
   detail.textContent="Saved "+savedAudio+" MP3 and "+savedSrt+" SRT file(s). "+(failed.length?failed.length+" failed.":"All files synced.");
   if(failed.length)console.warn("Hugging Face download failures:",failed);
   status(detail.textContent);
