@@ -479,7 +479,15 @@ async function renderSrtMatchSuggestions(records=null){
   const test=document.createElement("button");test.type="button";test.className="action-button secondary";test.textContent="Test Match";
   const confirm=document.createElement("button");confirm.type="button";confirm.className="action-button";confirm.textContent="Confirm";
   const reject=document.createElement("button");reject.type="button";reject.className="action-button subtle";reject.textContent="Reject";
-  actions.append(test,confirm,reject);card.append(actions);
+  const deleteSrt=document.createElement("button");deleteSrt.type="button";deleteSrt.className="action-button subtle";deleteSrt.textContent="Delete SRT";
+  actions.append(test,confirm,reject,deleteSrt);card.append(actions);
+  deleteSrt.addEventListener("click",async()=>{
+   const key=srt.item.storageKey||"srt:"+srt.item.stem;
+   await storeRecord("library",key,null,true);
+   for(const r of records.filter(x=>x.kind==="srt-match-reject"&&x.srtId===srt.id))await storeRecord("library","srt-match-reject:"+srt.id+":"+r.audioStem,null,true);
+   if(activeAudioStem===(srt.item.audioStem||srt.item.stem))await forgetLastSrt();
+   await renderFileLibrary();status("Deleted "+srt.item.name+" from browser storage.");
+  });
   let preview=null,previewUrl="";
   test.addEventListener("click",async()=>{
    if(preview){preview.remove();preview=null;URL.revokeObjectURL(previewUrl);previewUrl="";test.textContent="Test Match";return}
