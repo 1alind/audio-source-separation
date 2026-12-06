@@ -97,15 +97,16 @@ async function downloadHaithamAudioLibrary(){
  }catch(e){detail.textContent="Download failed: "+(e.message||e);status(detail.textContent)}
  finally{btn.disabled=false}
 }
-async function saveLibrarySrt(f,audioName=null){
+async function saveLibrarySrt(f,audioName=null,options={}){
  const stem=fileStem(audioName||f.name);if(!stem)throw Error("SRT filename has no usable name.");
- await storeRecord("library","srt:"+stem,{kind:"srt",stem,name:f.name,blob:f,updated:Date.now()});
+ const key="srt:"+stem;
+ await storeRecord("library",key,{kind:"srt",stem,name:f.name,blob:f,updated:Date.now(),confirmed:!!audioName,audioStem:audioName?stem:"",originalName:options.originalName||f.name,storageKey:key});
 }
 async function restorePairedSrt(audioName){
  const stem=fileStem(audioName);activeAudioStem=stem;
  let saved=await readRecord("library","srt:"+stem);
  if(!saved?.blob){const legacy=await getLastSrt();if(legacy?.blob instanceof Blob){saved={kind:"srt",stem,name:legacy.name||"captions.srt",blob:legacy.blob};await saveLibrarySrt(legacy.blob,audioName);await forgetLastSrt()}}
- if(!saved?.blob){importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();$("srt-file-name").textContent="No matching SRT saved";$("imported-caption-status").textContent="No SRT matched this audio filename."; $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();return}
+ if(!saved?.blob){importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();$("srt-file-name").textContent="No confirmed SRT linked";$("imported-caption-status").textContent="No confirmed subtitle match for this audio."; $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();return}
  importedCueRanges=parseSrt(await saved.blob.text());matchedRanges=null;splitPoints=[];syncCaptionText();
  $("srt-file-name").textContent=saved.name;$("imported-caption-status").textContent="Restored paired SRT · "+importedCueRanges.length+" cues";
  $("split-to-captions").disabled=!audio;$("export-captions").disabled=false;$("export-srt").disabled=false;
@@ -118,7 +119,7 @@ async function renderFileLibrary(){
   const audios=records.filter(x=>x.kind==="audio").sort((a,b)=>a.name.localeCompare(b.name));
   const srts=records.filter(x=>x.kind==="srt").sort((a,b)=>a.name.localeCompare(b.name));
   box.replaceChildren();
-  if(!audios.length&&!srts.length){box.textContent="No files saved in this browser yet.";return}
+  if(!audios.length&&!srts.length){box.textContent="No files saved in this browser yet.";await renderSrtMatchSuggestions(records);return}
   const heading=(name,count)=>{
    const el=document.createElement("div");el.className="section-label";el.style.margin="10px 0 4px";
    el.textContent=name+" · "+count;box.append(el);
@@ -144,7 +145,7 @@ async function renderFileLibrary(){
    heading("SUBTITLES",srts.length);
    for(const item of srts){
     const row=document.createElement("div");row.className="range-item";
-    const info=document.createElement("span");info.textContent=item.name+" · "+(item.blob?.size/1024||0).toFixed(1)+" KB";
+    const info=document.createElement("span");info.textContent=item.name+" · "+(item.blob?.size/1024||0).toFixed(1)+" KB"+(item.confirmed?" · linked to "+(item.audioStem||item.stem)+".mp3":" · awaiting match");
     const loadBtn=document.createElement("button");loadBtn.type="button";loadBtn.textContent="Load";
     loadBtn.addEventListener("click",async()=>{
      try{
@@ -160,13 +161,15 @@ async function renderFileLibrary(){
     });
     const delBtn=document.createElement("button");delBtn.type="button";delBtn.textContent="Delete";
     delBtn.addEventListener("click",async()=>{
-     await storeRecord("library","srt:"+item.stem,null,true);
-     if(activeAudioStem===item.stem)await forgetLastSrt();
+     const removeKey=item.storageKey||(item.confirmed?"srt:"+item.audioStem:"srt:"+item.stem);
+     await storeRecord("library",removeKey,null,true);
+     if(activeAudioStem===(item.audioStem||item.stem))await forgetLastSrt();
      await renderFileLibrary();status("Deleted "+item.name+" from browser storage.");
     });
     row.append(info,loadBtn,delBtn);box.append(row);
    }
   }
+  await renderSrtMatchSuggestions(records);
  }catch(e){box.textContent="Could not read browser library: "+(e.message||e)}
 }
 async function saveHfSettings(){
@@ -191,7 +194,6 @@ async function saveLastSrt(f){
    tx.onabort=()=>reject(tx.error||new Error("SRT save was cancelled"));
   });
  }finally{db.close()}
- if(activeAudioStem)await saveLibrarySrt(f,file?.name||activeAudioStem);
 }
 async function getLastSrt(){
  const db=await audioDb();
@@ -425,23 +427,100 @@ function parseSrt(source){
  if(!entries.length)throw Error("No valid SRT subtitle cues were found.");
  return entries.sort((a,b)=>a.start-b.start);
 }
+async function blobDuration(blob){
+ const url=URL.createObjectURL(blob),probe=new Audio();probe.preload="metadata";probe.src=url;
+ try{return await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("Audio duration check timed out.")),15000);
+  probe.onloadedmetadata=()=>{clearTimeout(timer);Number.isFinite(probe.duration)&&probe.duration>0?resolve(probe.duration):reject(Error("Could not read audio duration."))};
+  probe.onerror=()=>{clearTimeout(timer);reject(Error("Could not read audio metadata."))};
+ })}finally{probe.pause();probe.removeAttribute("src");probe.load();URL.revokeObjectURL(url)}
+}
+const matchDurationCache=new Map();
+async function renderSrtMatchSuggestions(records=null){
+ const host=$("srt-match-results");if(!host)return;
+ records=records||await allLibraryRecords();
+ const audios=records.filter(x=>x.kind==="audio"),pending=records.filter(x=>x.kind==="srt"&&!x.confirmed&&x.blob);
+ host.replaceChildren();
+ if(!pending.length){host.textContent="";return}
+ if(!audios.length){host.textContent="Sync audio first.";return}
+ const rejected=new Set(records.filter(x=>x.kind==="srt-match-reject").map(x=>x.srtId+"|"+x.audioStem));
+ const occupied=new Set(records.filter(x=>x.kind==="srt"&&x.confirmed).map(x=>x.audioStem||x.stem));
+ const parsed=[];
+ for(const item of pending){
+  try{parsed.push({item,cues:parseSrt(await item.blob.text()),id:item.id||("legacy-"+(item.storageKey||item.name)+"-"+(item.updated||0))})}
+  catch(e){parsed.push({item,error:e.message,id:item.id||("legacy-"+item.name)})}
+ }
+ const audioData=[];
+ for(const item of audios){
+  try{let duration=matchDurationCache.get(item.stem);if(!duration){duration=await blobDuration(item.blob);matchDurationCache.set(item.stem,duration)}audioData.push({item,duration})}
+  catch(e){audioData.push({item,error:e.message})}
+ }
+ const pairs=[];
+ for(const srt of parsed){
+  if(srt.error)continue;
+  const end=Math.max(...srt.cues.map(c=>c.end));
+  for(const a of audioData){
+   if(a.error||occupied.has(a.item.stem)||rejected.has(srt.id+"|"+a.item.stem))continue;
+   const difference=Math.abs(a.duration-end),ratio=difference/Math.max(a.duration,end,1);
+   pairs.push({srt,audio:a.item,duration:a.duration,end,difference,ratio});
+  }
+ }
+ pairs.sort((a,b)=>a.ratio-b.ratio);
+ const assignedSrt=new Set(),assignedAudio=new Set(),suggestions=new Map();
+ for(const pair of pairs){if(assignedSrt.has(pair.srt.id)||assignedAudio.has(pair.audio.stem))continue;assignedSrt.add(pair.srt.id);assignedAudio.add(pair.audio.stem);suggestions.set(pair.srt.id,pair)}
+ for(const srt of parsed){
+  const card=document.createElement("div");card.className="srt-match-card";
+  const title=document.createElement("strong");title.textContent=srt.item.name;card.append(title);
+  if(srt.error){const msg=document.createElement("p");msg.textContent="Invalid SRT: "+srt.error;card.append(msg);host.append(card);continue}
+  const pair=suggestions.get(srt.id);
+  if(!pair){const msg=document.createElement("p");msg.textContent="No unused MP3 candidate. Check confirmed matches or rejected candidates.";card.append(msg);host.append(card);continue}
+  const confidence=pair.ratio<=.02?"High":pair.ratio<=.08?"Medium":"Low";
+  const detail=document.createElement("p");detail.textContent=pair.audio.name+" · MP3 "+fmt(pair.duration)+" · SRT ends "+fmt(pair.end)+" · difference "+fmt(pair.difference)+" · "+confidence+" confidence";card.append(detail);
+  const actions=document.createElement("div");actions.className="srt-match-actions";
+  const test=document.createElement("button");test.type="button";test.className="action-button secondary";test.textContent="Test Match";
+  const confirm=document.createElement("button");confirm.type="button";confirm.className="action-button";confirm.textContent="Confirm";
+  const reject=document.createElement("button");reject.type="button";reject.className="action-button subtle";reject.textContent="Reject";
+  actions.append(test,confirm,reject);card.append(actions);
+  let preview=null,previewUrl="";
+  test.addEventListener("click",async()=>{
+   if(preview){preview.remove();preview=null;URL.revokeObjectURL(previewUrl);previewUrl="";test.textContent="Test Match";return}
+   preview=document.createElement("div");preview.className="srt-match-preview";
+   const audioPlayer=document.createElement("audio");audioPlayer.controls=true;audioPlayer.preload="metadata";previewUrl=URL.createObjectURL(pair.audio.blob);audioPlayer.src=previewUrl;
+   const cues=document.createElement("div");cues.className="srt-match-cues";
+   for(const cue of srt.cues){const line=document.createElement("div");line.textContent=fmt(cue.start)+"–"+fmt(cue.end)+"  "+cue.text;cues.append(line)}
+   preview.append(audioPlayer,cues);card.append(preview);test.textContent="Close Test";
+   try{await audioPlayer.play()}catch(e){status("Press Play in the test player to listen.")}
+  });
+  reject.addEventListener("click",async()=>{
+   await storeRecord("library","srt-match-reject:"+srt.id+":"+pair.audio.stem,{kind:"srt-match-reject",srtId:srt.id,audioStem:pair.audio.stem});
+   if(previewUrl)URL.revokeObjectURL(previewUrl);
+   await renderFileLibrary();status("Rejected "+pair.audio.name+" for "+srt.item.name+".");
+  });
+  confirm.addEventListener("click",async()=>{
+   confirm.disabled=true;
+   try{
+    const targetKey="srt:"+pair.audio.stem,sourceKey=srt.item.storageKey||(!srt.item.confirmed?"srt:"+srt.item.stem:"");
+    if(sourceKey&&sourceKey!==targetKey)await storeRecord("library",sourceKey,null,true);
+    const renamed=new File([await srt.item.blob.arrayBuffer()],pair.audio.stem+".srt",{type:"text/plain"});
+    await saveLibrarySrt(renamed,pair.audio.name,{originalName:srt.item.name});
+    for(const r of records.filter(x=>x.kind==="srt-match-reject"&&x.srtId===srt.id))await storeRecord("library","srt-match-reject:"+srt.id+":"+r.audioStem,null,true);
+    if(activeAudioStem===pair.audio.stem&&file)await restorePairedSrt(file.name);
+    await renderFileLibrary();status("Confirmed: "+srt.item.name+" linked as "+pair.audio.stem+".srt to "+pair.audio.name+".");
+   }catch(e){confirm.disabled=false;status("Could not save match: "+(e.message||e))}
+  });
+  host.append(card);
+ }
+}
 $("srt-file").addEventListener("change",async()=>{
  const input=$("srt-file"),files=[...(input.files||[])];if(!files.length)return;
  let loaded=0,errors=[];
  for(const f of files){
-  try{await saveLibrarySrt(f);loaded++}catch(e){errors.push(f.name+": "+(e.message||e))}
+  try{
+   const id="srt-"+Date.now()+"-"+Math.random().toString(36).slice(2,9),key="srt-upload:"+id;
+   await storeRecord("library",key,{kind:"srt",id,storageKey:key,stem:fileStem(f.name),name:f.name,blob:f,updated:Date.now(),confirmed:false});loaded++;
+  }catch(e){errors.push(f.name+": "+(e.message||e))}
  }
- await renderFileLibrary();
- if(activeAudioStem){
-  const paired=files.find(f=>fileStem(f.name)===activeAudioStem);
-  if(paired){try{
-   importedCueRanges=parseSrt(await paired.text());await saveLastSrt(paired);syncCaptionText();matchedRanges=null;splitPoints=[];
-   $("imported-captions").textContent=importedCaptions;$("imported-caption-status").textContent="SRT loaded · "+importedCueRanges.length+" cues · "+paired.name;
-   $("srt-file-name").textContent=paired.name;$("split-to-captions").disabled=!audio;$("export-captions").disabled=false;$("export-srt").disabled=false;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;$("export-parts").disabled=true;drawRanges();drawWave();
-  }catch(e){errors.push(paired.name+": "+(e.message||e))}}
- }
- status("Saved "+loaded+" SRT file(s). "+(activeAudioStem&&!files.some(f=>fileStem(f.name)===activeAudioStem)?"Load the matching recording to apply its SRT. ":"")+(errors.length?errors.join("; "):""));
- input.value="";
+ await renderFileLibrary();status("Saved "+loaded+" SRT file(s). Testing matches against MP3 durations."+(errors.length?" "+errors.join("; "):""));input.value="";
 });
 $("split-to-captions").addEventListener("click",()=>{
  if(!audio||!importedCueRanges.length)return;
