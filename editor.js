@@ -145,6 +145,13 @@ async function restorePairedSrt(audioName){
  $("split-to-captions").disabled=!audio;$("export-captions").disabled=false;$("export-srt").disabled=false;
  $("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();
 }
+function clearImportedSrt(message="No subtitle file loaded."){
+ importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();
+ $("srt-file-name").textContent="No SRT loaded";$("imported-caption-status").textContent=message;
+ $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;
+ $("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;$("export-parts").disabled=true;
+ drawRanges();if(audio)drawWave();
+}
 async function renderFileLibrary(){
  const box=$("browser-file-library");if(!box)return;
  try{
@@ -217,7 +224,9 @@ async function renderFileLibrary(){
     delBtn.addEventListener("click",async()=>{
      const removeKey=item.storageKey||(item.confirmed?"srt:"+item.audioStem:"srt:"+item.stem);
      await storeRecord("library",removeKey,null,true);
-     if(activeAudioStem===(item.audioStem||item.stem))await forgetLastSrt();
+     await forgetLastSrt();
+     if(activeAudioStem===(item.audioStem||item.stem))await restorePairedSrt(file?.name||item.name);
+     else if(!activeAudioStem)clearImportedSrt();
      await renderFileLibrary();status("Deleted "+item.name+" from browser storage.");
     });
     row.append(info,loadBtn,delBtn);box.append(row);
@@ -543,7 +552,9 @@ async function renderSrtMatchSuggestions(records=null){
    const key=srt.item.storageKey||"srt:"+srt.item.stem;
    await storeRecord("library",key,null,true);
    for(const r of records.filter(x=>x.kind==="srt-match-reject"&&x.srtId===srt.id))await storeRecord("library","srt-match-reject:"+srt.id+":"+r.audioStem,null,true);
-   if(activeAudioStem===(srt.item.audioStem||srt.item.stem))await forgetLastSrt();
+   await forgetLastSrt();
+   if(activeAudioStem===(srt.item.audioStem||srt.item.stem))await restorePairedSrt(file?.name||srt.item.name);
+   else if(!activeAudioStem)clearImportedSrt();
    await renderFileLibrary();status("Deleted "+srt.item.name+" from browser storage.");
   });
   let preview=null,previewUrl="";
