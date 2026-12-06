@@ -101,16 +101,31 @@ async function downloadHaithamAudioLibrary(){
     const blob=await response.blob();if(!blob.size)throw Error("Empty file");
     const name=path.split("/").pop();
     if(kind==="audio")await saveLibraryAudio(new File([blob],name,{type:"audio/mpeg"}),path);
-    else await saveLibrarySrt(new File([blob],name,{type:"text/plain"}),null,{originalName:name,sourcePath:path});
+    else await saveLibrarySrt(new File([blob],name,{type:"text/plain"}),null,{originalName:name,sourcePath:path,storageKey:"srt-hf:"+fileStem(name)});
    }catch(e){failed.push(path+": "+(e.message||e))}
    done++;detail.textContent="Downloaded "+done+"/"+pending.length+" · "+failed.length+" failed";
    status("Saving Hugging Face "+(kind==="audio"?"MP3":"SRT")+" "+done+"/"+pending.length+"…");
+  }
+  // Link Hugging Face subtitles to audio with the exact same filename stem.
+  let linkedNow=0;
+  let latest=await allLibraryRecords();
+  const audioByStem=new Map(latest.filter(x=>x.kind==="audio").map(x=>[x.stem,x]));
+  for(const sub of latest.filter(x=>x.kind==="srt"&&!x.confirmed&&x.sourcePath)){
+   const matchingAudio=audioByStem.get(sub.stem);
+   if(!matchingAudio)continue;
+   const targetKey="srt:"+matchingAudio.stem;
+   const existingPair=await readRecord("library",targetKey);
+   if(existingPair?.confirmed)continue;
+   const pairedFile=new File([await sub.blob.arrayBuffer()],matchingAudio.stem+".srt",{type:"text/plain"});
+   await saveLibrarySrt(pairedFile,matchingAudio.name,{originalName:sub.name,sourcePath:sub.sourcePath});
+   if(sub.storageKey&&sub.storageKey!==targetKey)await storeRecord("library",sub.storageKey,null,true);
+   linkedNow++;
   }
   await renderFileLibrary();
   const failedPaths=new Set(failed.map(x=>x.split(": ")[0]));
   const savedAudio=pending.filter(x=>x.kind==="audio"&&!failedPaths.has(x.path)).length;
   const savedSrt=pending.filter(x=>x.kind==="srt"&&!failedPaths.has(x.path)).length;
-  detail.textContent="Saved "+savedAudio+" MP3 and "+savedSrt+" SRT file(s). "+(failed.length?failed.length+" failed.":"All files synced.");
+  detail.textContent="Saved "+savedAudio+" MP3 and "+savedSrt+" SRT file(s); linked "+linkedNow+" matching pairs by filename. "+(failed.length?failed.length+" failed.":"Sync complete.");
   if(failed.length)console.warn("Hugging Face download failures:",failed);
   status(detail.textContent);
  }catch(e){detail.textContent="Download failed: "+(e.message||e);status(detail.textContent)}
@@ -118,7 +133,7 @@ async function downloadHaithamAudioLibrary(){
 }
 async function saveLibrarySrt(f,audioName=null,options={}){
  const stem=fileStem(audioName||f.name);if(!stem)throw Error("SRT filename has no usable name.");
- const key="srt:"+stem;
+ const key=options.storageKey||"srt:"+stem;
  await storeRecord("library",key,{kind:"srt",stem,name:f.name,blob:f,updated:Date.now(),confirmed:!!audioName,audioStem:audioName?stem:"",originalName:options.originalName||f.name,sourcePath:options.sourcePath||"",storageKey:key});
 }
 async function restorePairedSrt(audioName){
@@ -156,7 +171,28 @@ async function renderFileLibrary(){
      if(activeAudioStem===item.stem){await forgetLastAudio();activeAudioStem=""}
      await renderFileLibrary();status("Deleted "+item.name+" from browser storage.");
     });
-    row.append(info,loadBtn,delBtn);box.append(row);
+    if(item.confirmed){
+     const testBtn=document.createElement("button");testBtn.type="button";testBtn.textContent="Test Pair";
+     testBtn.addEventListener("click",async()=>{
+      const existing=row.querySelector(".hf-pair-test");
+      if(existing){const player=existing.querySelector("audio");if(player)player.pause();if(existing.dataset.url)URL.revokeObjectURL(existing.dataset.url);existing.remove();testBtn.textContent="Test Pair";return}
+      try{
+       const current=await allLibraryRecords();
+       const linkedAudio=current.find(x=>x.kind==="audio"&&x.stem===(item.audioStem||item.stem));
+       if(!linkedAudio)throw Error("Matching MP3 is not saved in this browser.");
+       const cuesData=parseSrt(await item.blob.text());
+       const preview=document.createElement("div");preview.className="srt-match-preview hf-pair-test";
+       const player=document.createElement("audio");player.controls=true;player.preload="metadata";
+       const url=URL.createObjectURL(linkedAudio.blob);preview.dataset.url=url;player.src=url;
+       const cueList=document.createElement("div");cueList.className="srt-match-cues";
+       for(const cue of cuesData){const line=document.createElement("div");line.textContent=fmt(cue.start)+"–"+fmt(cue.end)+"  "+cue.text;cueList.append(line)}
+       preview.append(player,cueList);row.after(preview);testBtn.textContent="Close Test";
+       try{await player.play()}catch(e){status("Press Play to test the matched MP3 and SRT.")}
+      }catch(e){status("Pair test failed: "+(e.message||e))}
+     });
+     row.append(info,loadBtn,testBtn,delBtn);
+    }else row.append(info,loadBtn,delBtn);
+    box.append(row);
    }
   }
   if(srts.length){
