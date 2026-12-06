@@ -56,17 +56,23 @@ async function saveLibraryAudio(f,sourcePath=""){
 const HAITHAM_AUDIO_API="https://huggingface.co/api/datasets/nobies/haitham-voice-dataset/tree/main/original_audio?recursive=true&expand=false&limit=1000";
 const HAITHAM_AUDIO_BASE="https://huggingface.co/datasets/nobies/haitham-voice-dataset/resolve/main/";
 async function listHaithamAudioFiles(token){
- const files=[];let url=HAITHAM_AUDIO_API,pages=0;
+ const files={audio:[],srt:[]};let url=HAITHAM_AUDIO_API,pages=0;
  const headers={Authorization:"Bearer "+token};
  while(url&&pages++<30){
   const response=await fetch(url,{headers});if(!response.ok)throw Error(response.status===401||response.status===403?"Hugging Face access denied. Check that the token has read access to this private dataset.":"Hugging Face file list failed ("+response.status+").");
   const data=await response.json();if(!Array.isArray(data))throw Error("Unexpected Hugging Face file-list response.");
-  for(const item of data)if(item.type==="file"&&/\.mp3$/i.test(item.path||""))files.push(item.path);
+  for(const item of data){
+   if(item.type!=="file"||!item.path)continue;
+   if(/\.mp3$/i.test(item.path))files.audio.push(item.path);
+   else if(/\.srt$/i.test(item.path))files.srt.push(item.path);
+  }
   const link=response.headers.get("Link");const next=link?.split(",").find(x=>/rel="?next"?/.test(x));
   url=next?.match(/<([^>]+)>/)?.[1]||"";
  }
- if(pages>30)throw Error("Too many pages in Hugging Face audio folder.");
- return [...new Set(files)].sort((a,b)=>a.localeCompare(b));
+ if(pages>30)throw Error("Too many pages in Hugging Face folder.");
+ files.audio=[...new Set(files.audio)].sort((a,b)=>a.localeCompare(b));
+ files.srt=[...new Set(files.srt)].sort((a,b)=>a.localeCompare(b));
+ return files;
 }
 async function downloadHaithamAudioLibrary(){
  const btn=$("download-hf-audio"),detail=$("hf-audio-download-status");if(busy)return;
@@ -74,25 +80,37 @@ async function downloadHaithamAudioLibrary(){
  if(!token){detail.textContent="Enter your Hugging Face read token to access the private dataset.";status(detail.textContent);return}
  btn.disabled=true;detail.textContent="Checking private Hugging Face dataset…";
  try{
-  const paths=await listHaithamAudioFiles(token);if(!paths.length)throw Error("No MP3 files were found in original_audio.");
-  const records=await allLibraryRecords(),existing=new Set(records.filter(x=>x.kind==="audio").map(x=>x.path||x.name));
-  const pending=paths.filter(path=>!existing.has(path));
-  if(!pending.length){detail.textContent="All "+paths.length+" MP3 files are already saved in this browser.";status(detail.textContent);return}
+  const listing=await listHaithamAudioFiles(token);
+  const records=await allLibraryRecords();
+  const existingAudio=new Set(records.filter(x=>x.kind==="audio").map(x=>x.path||x.name));
+  const existingSrt=new Set(records.filter(x=>x.kind==="srt").map(x=>x.sourcePath||x.path||x.name));
+  const pending=[
+   ...listing.audio.filter(path=>!existingAudio.has(path)).map(path=>({path,kind:"audio"})),
+   ...listing.srt.filter(path=>!existingSrt.has(path)).map(path=>({path,kind:"srt"}))
+  ];
+  if(!pending.length){
+   detail.textContent="All "+listing.audio.length+" MP3 and "+listing.srt.length+" SRT files are already saved in this browser.";
+   status(detail.textContent);return;
+  }
   let done=0,failed=[];
-  for(const path of pending){
+  for(const entry of pending){
+   const {path,kind}=entry;
    const url=HAITHAM_AUDIO_BASE+path.split("/").map(encodeURIComponent).join("/");
    try{
     const response=await fetch(url,{headers:{Authorization:"Bearer "+token}});if(!response.ok)throw Error("HTTP "+response.status);
     const blob=await response.blob();if(!blob.size)throw Error("Empty file");
     const name=path.split("/").pop();
-    await saveLibraryAudio(new File([blob],name,{type:"audio/mpeg"}),path);
+    if(kind==="audio")await saveLibraryAudio(new File([blob],name,{type:"audio/mpeg"}),path);
+    else await saveLibrarySrt(new File([blob],name,{type:"text/plain"}),null,{originalName:name,sourcePath:path});
    }catch(e){failed.push(path+": "+(e.message||e))}
    done++;detail.textContent="Downloaded "+done+"/"+pending.length+" · "+failed.length+" failed";
-   status("Saving Haitham audio "+done+"/"+pending.length+"…");
+   status("Saving Hugging Face "+(kind==="audio"?"MP3":"SRT")+" "+done+"/"+pending.length+"…");
   }
   await renderFileLibrary();
-  detail.textContent="Saved "+(pending.length-failed.length)+" new MP3 file(s). "+(failed.length?failed.length+" failed.":"All files saved.");
-  if(failed.length)console.warn("Hugging Face audio download failures:",failed);
+  const savedAudio=pending.filter(x=>x.kind==="audio").length-failed.filter(x=>/\.mp3$/i.test(x)).length;
+  const savedSrt=pending.filter(x=>x.kind==="srt").length-failed.filter(x=>/\.srt:/i.test(x)).length;
+  detail.textContent="Saved "+savedAudio+" MP3 and "+savedSrt+" SRT file(s). "+(failed.length?failed.length+" failed.":"All files synced.");
+  if(failed.length)console.warn("Hugging Face download failures:",failed);
   status(detail.textContent);
  }catch(e){detail.textContent="Download failed: "+(e.message||e);status(detail.textContent)}
  finally{btn.disabled=false}
@@ -100,7 +118,7 @@ async function downloadHaithamAudioLibrary(){
 async function saveLibrarySrt(f,audioName=null,options={}){
  const stem=fileStem(audioName||f.name);if(!stem)throw Error("SRT filename has no usable name.");
  const key="srt:"+stem;
- await storeRecord("library",key,{kind:"srt",stem,name:f.name,blob:f,updated:Date.now(),confirmed:!!audioName,audioStem:audioName?stem:"",originalName:options.originalName||f.name,storageKey:key});
+ await storeRecord("library",key,{kind:"srt",stem,name:f.name,blob:f,updated:Date.now(),confirmed:!!audioName,audioStem:audioName?stem:"",originalName:options.originalName||f.name,sourcePath:options.sourcePath||"",storageKey:key});
 }
 async function restorePairedSrt(audioName){
  const stem=fileStem(audioName);activeAudioStem=stem;
