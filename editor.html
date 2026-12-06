@@ -18,8 +18,7 @@
 
   <section class="editor-panel">
     <div class="editor-upload" id="drop-zone">
-      <input id="audio-file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac">
-      <div><strong>Choose an audio file</strong><span>MP3 · WAV · FLAC · M4A · OGG · AAC</span></div>
+      <div><strong>Choose an MP3 from the Hugging Face library below</strong><span>Only synced Hugging Face MP3 and SRT files are used here.</span></div>
     </div>
     <div class="file-summary hidden" id="file-summary"><strong id="file-name"></strong><span id="file-meta"></span><button id="clear-file" class="small-button" type="button">Remove</button></div>
 
@@ -50,17 +49,14 @@
     <div class="transcribe-panel">
       <div class="section-label">SUBTITLES</div>
       <div class="srt-upload-controls">
-        <label class="action-button secondary srt-picker">Choose SRT file
-          <input id="srt-file" type="file" accept=".srt" multiple>
-        </label>
-        <span id="srt-file-name" class="hint">No SRT selected</span>
+        <span id="srt-file-name" class="hint">SRT files are synced from Hugging Face and matched by filename.</span>
       </div>
       <p id="imported-caption-status" class="status-line">No subtitle file loaded.</p>
       <div id="srt-match-results" class="srt-match-results"></div>
       <div class="transcript-item"><strong>IMPORTED SUBTITLES</strong><p id="imported-captions">No captions loaded yet.</p></div>
       <div class="browser-library">
         <div class="section-label">SAVED IN THIS BROWSER</div>
-        <button id="download-hf-audio" class="action-button secondary" type="button">Sync audio</button>
+        <button id="download-hf-audio" class="action-button secondary" type="button">Sync MP3 + SRT</button>
         <p id="hf-audio-download-status" class="status-line">Syncing…</p>
         <div id="browser-file-library" class="range-list">Loading…</div>
       </div>
@@ -94,6 +90,6 @@
 </main>
 
 <footer><span>STEMLAB</span></footer>
-<script type="module" src="./editor.js?v=40"></script>
+<script type="module" src="./editor.js?v=41"></script>
 </body>
 </html>
