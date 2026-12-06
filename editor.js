@@ -158,6 +158,7 @@ async function renderFileLibrary(){
   const records=await allLibraryRecords();
   const audios=records.filter(x=>x.kind==="audio").sort((a,b)=>a.name.localeCompare(b.name));
   const srts=records.filter(x=>x.kind==="srt").sort((a,b)=>a.name.localeCompare(b.name));
+  const pairedSrtByAudio=new Map(srts.filter(x=>x.confirmed).map(x=>[x.audioStem||x.stem,x]));
   box.replaceChildren();
   if(!audios.length&&!srts.length){box.textContent="No files saved in this browser yet.";await renderSrtMatchSuggestions(records);return}
   const heading=(name,count)=>{
@@ -178,7 +179,8 @@ async function renderFileLibrary(){
      if(activeAudioStem===item.stem){await forgetLastAudio();activeAudioStem=""}
      await renderFileLibrary();status("Deleted "+item.name+" from browser storage.");
     });
-    if(item.confirmed){
+    const linkedSrt=pairedSrtByAudio.get(item.stem);
+    if(linkedSrt){
      const testBtn=document.createElement("button");testBtn.type="button";testBtn.textContent="Test Pair";
      testBtn.addEventListener("click",async()=>{
       const existing=row.querySelector(".hf-pair-test");
@@ -187,7 +189,7 @@ async function renderFileLibrary(){
        const current=await allLibraryRecords();
        const linkedAudio=current.find(x=>x.kind==="audio"&&x.stem===(item.audioStem||item.stem));
        if(!linkedAudio)throw Error("Matching MP3 is not saved in this browser.");
-       const cuesData=parseSrt(await item.blob.text());
+       const cuesData=parseSrt(await linkedSrt.blob.text());
        const preview=document.createElement("div");preview.className="srt-match-preview hf-pair-test";
        const player=document.createElement("audio");player.controls=true;player.preload="metadata";
        const url=URL.createObjectURL(linkedAudio.blob);preview.dataset.url=url;player.src=url;
