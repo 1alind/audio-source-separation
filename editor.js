@@ -440,10 +440,14 @@ async function renderSrtMatchSuggestions(records=null){
  records=records||await allLibraryRecords();
  const audios=records.filter(x=>x.kind==="audio"),pending=records.filter(x=>x.kind==="srt"&&!x.confirmed&&x.blob);
  host.replaceChildren();
- if(!pending.length){host.textContent="";return}
- if(!audios.length){host.textContent="Sync audio first.";return}
- const rejected=new Set(records.filter(x=>x.kind==="srt-match-reject").map(x=>x.srtId+"|"+x.audioStem));
  const occupied=new Set(records.filter(x=>x.kind==="srt"&&x.confirmed).map(x=>x.audioStem||x.stem));
+ const unmatched=audios.filter(x=>!occupied.has(x.stem)).length;
+ const summary=document.createElement("div");summary.className="srt-match-summary";
+ summary.textContent=unmatched+" of "+audios.length+" MP3 files still need an SRT match · "+(audios.length-unmatched)+" matched";
+ host.append(summary);
+ if(!audios.length){const msg=document.createElement("p");msg.textContent="Sync audio first.";host.append(msg);return}
+ if(!pending.length)return
+ const rejected=new Set(records.filter(x=>x.kind==="srt-match-reject").map(x=>x.srtId+"|"+x.audioStem));
  const parsed=[];
  for(const item of pending){
   try{parsed.push({item,cues:parseSrt(await item.blob.text()),id:item.id||("legacy-"+(item.storageKey||item.name)+"-"+(item.updated||0))})}
