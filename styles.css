@@ -33,3 +33,5 @@ footer{max-width:1120px;margin:auto;padding:22px 28px 28px;border-top:1px solid 
 .file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .text-button{display:inline;cursor:pointer}
 .text-button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+
+.main-nav{display:flex;align-items:center;gap:20px}.main-nav a{font-size:11px;color:#9aa5b4;text-decoration:none}.main-nav a:hover,.main-nav a.active{color:var(--accent)}@media(max-width:600px){.main-nav{gap:11px}.main-nav a{font-size:9px}}
