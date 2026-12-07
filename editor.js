@@ -388,7 +388,15 @@ function queueSrtSave(){
    const blob=new Blob([serializeSrt(importedCueRanges)],{type:"text/plain;charset=utf-8"});
    const name=($("srt-file-name").textContent||"captions.srt").replace(/^Saved subtitle file$/,"captions.srt");
    await saveLastSrt(new File([blob],name.endsWith(".srt")?name:"edited-captions.srt",{type:"text/plain;charset=utf-8"}));
-  await renderFileLibrary();
+   // Keep edits on the confirmed library pair, not only in the temporary last-SRT slot.
+   if(activeAudioStem){
+    const key="srt:"+activeAudioStem,paired=await readRecord("library",key);
+    if(paired?.confirmed){
+     const editedFile=new File([blob],paired.name||activeAudioStem+".srt",{type:"text/plain;charset=utf-8"});
+     await storeRecord("library",key,{...paired,blob:editedFile,updated:Date.now()});
+    }
+   }
+   await renderFileLibrary();
    $("imported-caption-status").textContent="Edited SRT saved in this browser · "+importedCueRanges.length+" cues";
   }catch(e){$("imported-caption-status").textContent="Could not save SRT edits: "+(e.message||e)}
  },350);
