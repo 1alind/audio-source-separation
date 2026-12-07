@@ -63,8 +63,8 @@
         <button id="split-to-captions" class="primary-button" type="button" disabled>Load SRT cues for timing review</button>
         <button id="export-captions" class="action-button subtle" type="button" disabled>Export captions (.txt)</button>
         <button id="export-srt" class="action-button subtle" type="button" disabled>Export edited SRT</button>
-        <button id="export-tts-dataset" class="action-button secondary" type="button" disabled>Export TTS dataset (.zip)</button>
-        <p class="status-line">Before exporting, review every cue in Split Parts: edit its start time, end time, and transcript, then use Listen to check the exact audio segment. Edits are saved in this browser and reused for extraction.</p>
+        <button id="export-tts-dataset" class="action-button secondary" type="button" disabled>Download TTS dataset ZIP (optional)</button>
+        <p class="status-line">Review each cue in Split Parts: edit start/end times and transcript, then press Listen. When approved, use Upload final segments + metadata to Hugging Face below. The ZIP download is optional.</p>
       </div>
     </div>
   </section>
@@ -83,13 +83,13 @@
       <label><input id="upload-parts" type="checkbox" checked> Split parts</label>
     </div>
     <button id="upload-hf" class="primary-button" type="button" disabled>Upload selected exports to Hugging Face</button>
-    <button id="upload-complete-tts-hf" class="primary-button" type="button" disabled>Upload everything to Hugging Face Dataset</button>
+    <button id="upload-complete-tts-hf" class="primary-button" type="button" disabled>Upload final segments + metadata to Hugging Face</button>
     <div class="upload-progress hidden" id="upload-progress"><div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div><span id="upload-detail">Preparing upload…</span></div>
     <p class="security-note">Token is saved in this browser. Avoid shared devices.</p>
   </section>
 </main>
 
 <footer><span>STEMLAB</span></footer>
-<script type="module" src="./editor.js?v=44"></script>
+<script type="module" src="./editor.js?v=45"></script>
 </body>
 </html>
