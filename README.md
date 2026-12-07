@@ -38,3 +38,9 @@ You can also deploy the repository as a static site on Vercel or another HTTPS s
 - UVR-MDX-Net Voc FT model: Ultimate Vocal Remover (UVR); credit to developers Anjok07 and aufr33.
 - MDX-Net architecture: [KUIELab MDX-Net](https://github.com/kuielab/mdx-net).
 - FFT implementation: [fft.js](https://github.com/indutny/fft.js), MIT.
+
+## Termux audio dataset preparation
+
+An Android/Termux workflow is available for converting matching MP3 + SRT recordings into separate 24 kHz mono PCM16 WAV clips. It uses FFmpeg directly instead of decoding the entire recording into a browser AudioBuffer, and supports local clip review plus a verified-only metadata.csv export.
+
+See [termux/README.md](./termux/README.md) for installation and usage. The browser Files workspace remains available separately.
