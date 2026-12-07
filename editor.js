@@ -139,18 +139,18 @@ async function saveLibrarySrt(f,audioName=null,options={}){
 async function restorePairedSrt(audioName){
  const stem=fileStem(audioName);activeAudioStem=stem;activeSrtLibraryKey="";
  const saved=await readRecord("library","srt:"+stem);
- if(!saved?.blob||!saved.confirmed){importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();$("srt-file-name").textContent="No confirmed SRT linked";$("imported-caption-status").textContent="No confirmed subtitle match for this audio."; $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();return}
+ if(!saved?.blob||!saved.confirmed){importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();$("srt-file-name").textContent="No confirmed SRT linked";$("imported-caption-status").textContent="No confirmed subtitle match for this audio."; $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();return}
  activeSrtLibraryKey="srt:"+stem;
  importedCueRanges=parseSrt(await saved.blob.text());matchedRanges=null;splitPoints=[];syncCaptionText();
  $("srt-file-name").textContent=saved.name;$("imported-caption-status").textContent="Restored paired SRT · "+importedCueRanges.length+" cues";
  $("split-to-captions").disabled=!audio;$("export-captions").disabled=false;$("export-srt").disabled=false;
- $("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;drawRanges();
+ $("upload-complete-tts-hf").disabled=true;drawRanges();
 }
 function clearImportedSrt(message="No subtitle file loaded."){
  activeSrtLibraryKey="";importedCueRanges=[];importedCaptions="";matchedRanges=null;splitPoints=[];syncCaptionText();
  $("srt-file-name").textContent="No SRT loaded";$("imported-caption-status").textContent=message;
  $("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;
- $("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;$("export-parts").disabled=true;
+ $("upload-complete-tts-hf").disabled=true;$("export-parts").disabled=true;
  drawRanges();if(audio)drawWave();
 }
 async function renderFileLibrary(){
@@ -217,7 +217,7 @@ async function renderFileLibrary(){
       $("srt-file-name").textContent=item.name;
       $("imported-caption-status").textContent="Loaded from browser storage · "+importedCueRanges.length+" cues";
       $("split-to-captions").disabled=!audio;$("export-captions").disabled=false;$("export-srt").disabled=false;
-      $("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;
+      $("upload-complete-tts-hf").disabled=true;
       if(audio&&fileStem(file?.name)===item.stem)activeAudioStem=item.stem;
       activeSrtLibraryKey=item.confirmed&&audio&&fileStem(file?.name)===item.stem?(item.storageKey||"srt:"+item.stem):"";
       await saveLastSrt(new File([await item.blob.arrayBuffer()],item.name,{type:"text/plain"}));
@@ -464,20 +464,20 @@ function drawRanges(){
     importedCueRanges=importedCueRanges.filter(x=>x!==r);
     syncCaptionText();queueSrtSave();
     splitPoints=[...new Set(matchedRanges.flatMap(x=>[x.start,x.end]).filter(t=>t>0&&audio&&t<audio.duration))].sort((x,y)=>x-y);
-    drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;$("export-tts-dataset").disabled=!matchedRanges.length;$("upload-complete-tts-hf").disabled=!matchedRanges.length;
+    drawRanges();drawWave();$("export-parts").disabled=!matchedRanges.length;$("upload-complete-tts-hf").disabled=!matchedRanges.length;
    });
    row.append(details,listen,del);box.append(row);
   });
  }else render("part-list",splitPoints,"cut");
 }
-function reset(){activeAudioStem="";activeSrtLibraryKey="";matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
-async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;activeAudioStem=fileStem(f.name);if(save){try{await saveLastAudio(f);await saveLibraryAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}await restorePairedSrt(f.name);await renderFileLibrary();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;$("export-srt").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
+function reset(){activeAudioStem="";activeSrtLibraryKey="";matchedRanges=null;importedCueRanges=[];forgetLastAudio().catch(e=>console.warn("Saved audio cleanup failed:",e));forgetLastSrt().catch(e=>console.warn("Saved SRT cleanup failed:",e));if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;importedCaptions="";$("imported-captions").textContent="No captions loaded yet.";$("imported-caption-status").textContent="No subtitle file loaded.";file=null;audio=null;selection=null;muted=[];splitPoints=[];$("split-to-captions").disabled=true;$("export-captions").disabled=true;$("export-srt").disabled=true;$("upload-complete-tts-hf").disabled=true;player.removeAttribute("src");player.load();$("file-summary").classList.add("hidden");$("export-edited").disabled=true;$("export-parts").disabled=true;$("upload-hf").disabled=true;$("mute-manual").disabled=true;drawRanges();updateSelection();status("Choose an audio file to begin.")}
+async function load(f,save=true){if(!f)return;status("Decoding "+f.name+"…");try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio is unavailable in this browser.");const ac=new AC();audio=await ac.decodeAudioData(await f.arrayBuffer());await ac.close();file=f;activeAudioStem=fileStem(f.name);if(save){try{await saveLastAudio(f);await saveLibraryAudio(f)}catch(e){console.warn("Could not save audio in browser storage:",e)}}await restorePairedSrt(f.name);await renderFileLibrary();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);player.src=objectUrl;$("file-name").textContent=f.name;$("file-meta").textContent=(f.size/1048576).toFixed(2)+" MB · "+fmt(audio.duration)+" · "+audio.sampleRate+" Hz · "+audio.numberOfChannels+" ch";$("file-summary").classList.remove("hidden");muted=[];splitPoints=[];matchedRanges=null;selection=null;$("export-parts").disabled=true;$("upload-complete-tts-hf").disabled=true;$("split-to-captions").disabled=!importedCueRanges.length;$("export-captions").disabled=!importedCaptions;$("export-srt").disabled=!importedCueRanges.length;drawRanges();resizeCanvas();updateSelection();$("export-edited").disabled=false;$("upload-hf").disabled=false;$("mute-manual").disabled=false;status("Ready. Drag on the waveform to select a range.")}catch(e){reset();status("Could not decode audio: "+(e.message||e))}}
 canvas.addEventListener("pointerdown",e=>{if(!audio)return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();dragStart=xTime(e.clientX-r.left);dragX=e.clientX;selection={start:dragStart,end:dragStart};updateSelection()});
 canvas.addEventListener("pointermove",e=>{if(dragStart===null||!audio)return;const r=canvas.getBoundingClientRect(),t=xTime(e.clientX-r.left);selection={start:Math.min(dragStart,t),end:Math.max(dragStart,t)};updateSelection()});
-function finishDrag(e){if(dragStart===null)return;const wasClick=Math.abs((e?.clientX??dragX)-dragX)<6,point=dragStart;dragStart=null;dragX=null;if(wasClick&&audio){matchedRanges=null;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;selection=null;const minGap=.05;if(point>minGap&&point<audio.duration-minGap&&!splitPoints.some(t=>Math.abs(t-point)<minGap)){splitPoints.push(point);splitPoints.sort((a,b)=>a-b);$("export-parts").disabled=false;status("Cut point added at "+fmt(point)+". Click again to add more.")}else status("A cut point already exists there or the point is too close to an edge.");drawRanges()}else if(selection&&selection.end-selection.start<.04){selection=null}updateSelection()}
+function finishDrag(e){if(dragStart===null)return;const wasClick=Math.abs((e?.clientX??dragX)-dragX)<6,point=dragStart;dragStart=null;dragX=null;if(wasClick&&audio){matchedRanges=null;$("upload-complete-tts-hf").disabled=true;selection=null;const minGap=.05;if(point>minGap&&point<audio.duration-minGap&&!splitPoints.some(t=>Math.abs(t-point)<minGap)){splitPoints.push(point);splitPoints.sort((a,b)=>a-b);$("export-parts").disabled=false;status("Cut point added at "+fmt(point)+". Click again to add more.")}else status("A cut point already exists there or the point is too close to an edge.");drawRanges()}else if(selection&&selection.end-selection.start<.04){selection=null}updateSelection()}
 canvas.addEventListener("pointerup",finishDrag);canvas.addEventListener("pointercancel",finishDrag);
 $("mute-selection").addEventListener("click",()=>{if(!selection)return;muted.push({...selection});muted.sort((a,b)=>a.start-b.start);selection=null;drawRanges();updateSelection();status("Muted region added. It will be silent in exported files.")});
-$("add-part").addEventListener("click",()=>{if(!selection)return;matchedRanges=null;$("export-tts-dataset").disabled=true;$("upload-complete-tts-hf").disabled=true;splitPoints.push(selection.start,selection.end);splitPoints=[...new Set(splitPoints)].sort((a,b)=>a-b);selection=null;drawRanges();updateSelection();$("export-parts").disabled=!splitPoints.length;status("Selection boundaries added as cut points.")});
+$("add-part").addEventListener("click",()=>{if(!selection)return;matchedRanges=null;$("upload-complete-tts-hf").disabled=true;splitPoints.push(selection.start,selection.end);splitPoints=[...new Set(splitPoints)].sort((a,b)=>a-b);selection=null;drawRanges();updateSelection();$("export-parts").disabled=!splitPoints.length;status("Selection boundaries added as cut points.")});
 $("clear-selection").addEventListener("click",()=>{selection=null;updateSelection()});
 $("clear-file").addEventListener("click",reset);
 
@@ -605,7 +605,7 @@ $("split-to-captions").addEventListener("click",()=>{
  if(!valid.length){status("No subtitle timestamps fit within this audio file.");return}
  matchedRanges=valid;
  matchedRanges.forEach((r,i)=>{r.key="caption-"+(i+1)});
- $("export-tts-dataset").disabled=false;$("upload-complete-tts-hf").disabled=false;
+ $("upload-complete-tts-hf").disabled=false;
  splitPoints=[...new Set(matchedRanges.flatMap(r=>[r.start,r.end]).filter(t=>t>0&&t<audio.duration))].sort((a,b)=>a-b);
  selection=null;drawRanges();updateSelection();$("export-parts").disabled=false;
  status("Created "+matchedRanges.length+" audio parts using the SRT cue timestamps.");
