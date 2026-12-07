@@ -646,29 +646,26 @@ function ttsWavBlob(start,end,targetRate=24000){
  return new Blob([bytes],{type:"audio/wav"});
 }
 function csvCell(value){const s=String(value??"");return '"'+s.replace(/"/g,'""')+'"'}
-async function buildTtsDataset(){
- if(!audio||!matchedRanges?.length)throw Error("Import an SRT file and click Split audio to match subtitles first.");
+async function buildTtsDatasetFiles(){
+ if(!audio||!matchedRanges?.length)throw Error("Import an SRT file and load its cues for timing review first.");
  const cues=matchedRanges;
- if(cues.some(x=>!String(x.text||"").trim()))throw Error("Every audio part needs its exact spoken text before exporting the TTS dataset.");
- const {zipSync,strToU8}=await import("https://esm.sh/fflate");
- const base=(file?.name.replace(/\.[^.]+$/,"")||"haitham").replace(/[^\w.-]+/g,"_");
+ if(cues.some(x=>!String(x.text||"").trim()))throw Error("Every audio part needs its exact spoken text before uploading.");
+ const base=(file?.name.replace(/\\.[^.]+$/,"")||"haitham").replace(/[^\\w.-]+/g,"_");
  const speaker=($("speaker-id")?.value||"speaker_01").trim()||"speaker_01";
- const entries={},rows=[["file_name","text","speaker_id","start","end","duration","sample_rate","channels"]];
+ const root="tts_dataset/"+base+"/";
+ const files=[];
+ const rows=[["file_name","text","speaker_id","start","end","duration","sample_rate","channels"]];
  for(let i=0;i<cues.length;i++){
   const cue=cues[i],name="audio/"+String(i+1).padStart(5,"0")+".wav";
-  entries[name]=new Uint8Array(await ttsWavBlob(cue.start,cue.end,24000).arrayBuffer());
+  files.push({path:root+name,content:ttsWavBlob(cue.start,cue.end,24000)});
   rows.push([name,cue.text,speaker,cue.start.toFixed(3),cue.end.toFixed(3),(cue.end-cue.start).toFixed(3),24000,1]);
  }
- entries["metadata.csv"]=strToU8(rows.map(row=>row.map(csvCell).join(",")).join("\n")+"\n");
- entries["README.txt"]=strToU8("TTS speaker dataset\n\nAudio: 24 kHz, mono, PCM 16-bit WAV.\nmetadata.csv maps each recording to its exact transcript and timing.\nSpeaker ID: "+speaker+"\n\nReview every transcript against the recording before training. SRT timestamps are approximate segment boundaries, not word-level forced alignment.\nUse recordings only with the speaker's informed permission.\n");
- return {name:base+"_tts_dataset.zip",blob:new Blob([zipSync(entries,{level:6})],{type:"application/zip"})};
+ const csv=rows.map(row=>row.map(csvCell).join(",")).join("\\n")+"\\n";
+ files.push({path:root+"metadata.csv",content:new Blob([csv],{type:"text/csv;charset=utf-8"})});
+ const readme="TTS speaker dataset\\n\\nAudio: 24 kHz, mono, PCM 16-bit WAV.\\nmetadata.csv maps each recording to its exact transcript and timing.\\nSpeaker ID: "+speaker+"\\n\\nReview every transcript against the recording before training. SRT timestamps are approximate segment boundaries, not word-level forced alignment.\\nUse recordings only with the speaker's informed permission.\\n";
+ files.push({path:root+"README.txt",content:new Blob([readme],{type:"text/plain;charset=utf-8"})});
+ return files;
 }
-$("export-tts-dataset").addEventListener("click",async()=>{
- const btn=$("export-tts-dataset");if(btn.disabled)return;btn.disabled=true;
- try{const pack=await buildTtsDataset();download(pack);status("TTS dataset ZIP exported with "+matchedRanges.length+" audio/text pairs.");}
- catch(e){status("Could not export TTS dataset: "+(e.message||e));}
- finally{btn.disabled=!matchedRanges?.length;}
-});
 function download(item){const u=URL.createObjectURL(item.blob),a=document.createElement("a");a.href=u;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 $("export-edited").addEventListener("click",()=>{try{download(outputs()[0]);status("Edited WAV exported.")}catch(e){status(e.message)}});
 $("export-parts").addEventListener("click",()=>{try{const all=outputs().slice(1);if(!all.length)throw Error("Add split points or load an SRT file first.");all.forEach((x,i)=>setTimeout(()=>download(x),i*350));status(all.length+" split WAV file(s) exported.")}catch(e){status(e.message)}});
@@ -686,14 +683,15 @@ $("upload-complete-tts-hf").addEventListener("click",async()=>{
  btn.disabled=true;normalBtn.disabled=true;
  $("upload-progress").classList.remove("hidden");$("upload-fill").style.width="0%";
  try{
-  $("upload-detail").textContent="Building the TTS training package…";
-  const pack=await buildTtsDataset(),all=outputs(),prefix=folder?folder+"/":"";
-  const safeName=name=>name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9_.-]+/g,"_")
+  $("upload-detail").textContent="Preparing individual WAV segments and metadata…";
+  const all=outputs(),prefix=folder?folder+"/":"";
+  const safeName=name=>name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9_.-]+/g,"_");
+  const datasetFiles=await buildTtsDatasetFiles();
   const files=[
    {path:prefix+"source/"+safeName(file.name),content:file},
    {path:prefix+"edited/"+all[0].name,content:all[0].blob},
    ...all.slice(1).map(x=>({path:prefix+"audio_parts/"+x.name,content:x.blob})),
-   {path:prefix+"tts_dataset/"+pack.name,content:pack.blob},
+   ...datasetFiles.map(x=>({path:prefix+x.path,content:x.content})),
    {path:prefix+"captions/edited-captions.srt",content:new Blob([serializeSrt(importedCueRanges)],{type:"text/plain;charset=utf-8"})}
   ];
   const {uploadFilesWithProgress}=await import("https://esm.sh/@huggingface/hub");
@@ -704,7 +702,7 @@ $("upload-complete-tts-hf").addEventListener("click",async()=>{
    $("upload-detail").textContent=ev.message||ev.type||"Uploading files to Hugging Face…";
   }
   $("upload-fill").style.width="100%";$("upload-detail").textContent="All files uploaded to "+repoName+".";
-  status("Uploaded source audio, edited audio, split WAVs, edited SRT, and TTS dataset ZIP to Hugging Face.");
+  status("Uploaded source audio, edited audio, individual TTS WAV segments, metadata.csv, README, and edited SRT to Hugging Face.");
  }catch(e){
   $("upload-detail").textContent="Upload failed: "+(e.message||e);
   status("Hugging Face upload failed. Check the token, Dataset repository, and connection.");
